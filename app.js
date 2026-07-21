@@ -863,6 +863,7 @@
     });
 
     retakeBtn.addEventListener('click', resetToCamera);
+    document.getElementById('story-cam-retry-btn').addEventListener('click', () => startCameraStream());
 
     postBtn.addEventListener('click', async () => {
       if (!storyCapture.captured) return;
@@ -922,10 +923,19 @@
       camErrorEl.hidden = true;
       camPreview.hidden = false;
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        console.error('Camera unsupported: getUserMedia not available (needs HTTPS or a supporting browser)');
+      if (!window.isSecureContext) {
+        console.error('Camera blocked: page is not a secure context (needs https:// or localhost)');
         camPreview.hidden = true;
         camErrorEl.hidden = false;
+        setCamErrorDetail('This page isn\'t running on HTTPS or localhost, so the browser is blocking camera access. Deploy it to an https:// URL, or upload a photo/video instead.');
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.error('Camera unsupported: getUserMedia not available in this browser/context');
+        camPreview.hidden = true;
+        camErrorEl.hidden = false;
+        setCamErrorDetail('This browser (or embedded preview) doesn\'t allow camera access here. Try opening the page directly in a browser tab, or upload a photo/video instead.');
         return;
       }
 
@@ -937,6 +947,7 @@
           settled = true;
           camPreview.hidden = true;
           camErrorEl.hidden = false;
+          setCamErrorDetail('The camera request timed out — this often happens inside embedded previews/iframes that silently block camera access. Try opening the page in its own browser tab, or upload a photo/video instead.');
         }
       }, 6000);
 
@@ -958,7 +969,33 @@
         console.error('Camera error:', err);
         camPreview.hidden = true;
         camErrorEl.hidden = false;
+        setCamErrorDetail(describeCameraError(err));
       }
+    }
+
+    function describeCameraError(err) {
+      const name = err && err.name;
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        return 'Camera permission was denied. Check your browser\'s site settings and allow camera access, then try again.';
+      }
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        return 'No camera was found on this device. You can upload a photo/video instead.';
+      }
+      if (name === 'NotReadableError' || name === 'TrackStartError') {
+        return 'The camera is already in use by another app or tab. Close it and try again.';
+      }
+      if (name === 'OverconstrainedError') {
+        return 'This device doesn\'t support the requested camera mode. Try flipping the camera, or upload instead.';
+      }
+      if (name === 'SecurityError') {
+        return 'Camera access is blocked by this page\'s security settings (often happens in embedded previews). Try opening the page in its own tab.';
+      }
+      return `Camera error: ${name || (err && err.message) || 'unknown'}. You can upload a photo/video instead.`;
+    }
+
+    function setCamErrorDetail(text) {
+      const detailEl = document.getElementById('story-cam-error-detail');
+      if (detailEl) detailEl.textContent = text;
     }
 
     function stopCameraStream() {
