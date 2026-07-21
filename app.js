@@ -1086,17 +1086,25 @@
   }
 
   function closeStoryViewer() {
-    clearTimeout(storyPlayTimeout);
-    storyPaused = true;
-    const mediaContainer = document.getElementById('story-viewer-media');
-    const oldVid = mediaContainer.querySelector('video');
-    if (oldVid) oldVid.pause();
+    try {
+      clearTimeout(storyPlayTimeout);
+      storyPaused = true;
+      const mediaContainer = document.getElementById('story-viewer-media');
+      if (mediaContainer) {
+        const oldVid = mediaContainer.querySelector('video');
+        if (oldVid) oldVid.pause();
+      }
 
-    const viewer = document.getElementById('story-viewer');
-    viewer.setAttribute('hidden', '');
-    document.body.style.overflow = '';
-    
-    renderStoriesRow();
+      const viewer = document.getElementById('story-viewer');
+      if (viewer) {
+        viewer.setAttribute('hidden', '');
+      }
+      document.body.style.overflow = '';
+      
+      renderStoriesRow();
+    } catch (err) {
+      console.error('Error closing story viewer:', err);
+    }
   }
 
   function playStory() {
