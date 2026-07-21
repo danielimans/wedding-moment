@@ -303,27 +303,47 @@
         spinner.classList.remove('hidden');
 
         let completed = 0;
-        for (const file of processedFiles) {
+        const totalFiles = processedFiles.length;
+
+        for (let i = 0; i < totalFiles; i++) {
+          const file = processedFiles[i];
           const isVideo = file.type.startsWith('video/');
-          const res = await fetch('/api/upload', {
-            method: 'POST',
-            headers: {
-              'x-filename': encodeURIComponent(file.name),
-              'x-guest-name': encodeURIComponent(name),
-              'x-caption': encodeURIComponent(caption),
-              'x-is-video': isVideo ? 'true' : 'false',
-              'content-type': file.type || 'application/octet-stream'
-            },
-            body: file
+
+          await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/upload', true);
+            xhr.setRequestHeader('x-filename', encodeURIComponent(file.name));
+            xhr.setRequestHeader('x-guest-name', encodeURIComponent(name));
+            xhr.setRequestHeader('x-caption', encodeURIComponent(caption));
+            xhr.setRequestHeader('x-is-video', isVideo ? 'true' : 'false');
+            xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
+
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable) {
+                const filePct = (e.loaded / e.total) * 100;
+                const overallPct = ((completed + (filePct / 100)) / totalFiles) * 100;
+                showProgressBar(overallPct);
+              }
+            };
+
+            xhr.onload = () => {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                completed++;
+                showProgressBar((completed / totalFiles) * 100);
+                resolve();
+              } else {
+                try {
+                  const errData = JSON.parse(xhr.responseText);
+                  reject(new Error(errData.error || 'Upload failed'));
+                } catch (e) {
+                  reject(new Error('Upload failed with status ' + xhr.status));
+                }
+              }
+            };
+
+            xhr.onerror = () => reject(new Error('Network error during upload'));
+            xhr.send(file);
           });
-
-          if (!res.ok) {
-            const errData = await res.json().catch(() => ({}));
-            throw new Error(errData.error || 'Upload failed');
-          }
-
-          completed++;
-          showProgressBar((completed / processedFiles.length) * 100);
         }
 
         pendingFiles.length = 0;
