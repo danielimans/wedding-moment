@@ -1582,12 +1582,13 @@ body {
   position: relative;
   width: min(420px, 94vw);
   height: min(88vh, 780px);
-  background: #111;
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
 }
 
 .story-modal-close {

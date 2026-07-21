@@ -921,15 +921,40 @@
       stopCameraStream();
       camErrorEl.hidden = true;
       camPreview.hidden = false;
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.error('Camera unsupported: getUserMedia not available (needs HTTPS or a supporting browser)');
+        camPreview.hidden = true;
+        camErrorEl.hidden = false;
+        return;
+      }
+
+      // Safety net: some sandboxed/embedded previews never resolve or reject
+      // getUserMedia at all (silently blocked). Don't let the modal hang blank.
+      let settled = false;
+      const stallTimer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          camPreview.hidden = true;
+          camErrorEl.hidden = false;
+        }
+      }, 6000);
+
       try {
         const constraints = {
           video: { facingMode: storyCapture.facingMode },
           audio: storyCapture.mode === 'video'
         };
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        clearTimeout(stallTimer);
+        if (settled) { stream.getTracks().forEach(t => t.stop()); return; } // timed out already
+        settled = true;
         storyCapture.stream = stream;
         camPreview.srcObject = stream;
       } catch (err) {
+        clearTimeout(stallTimer);
+        if (settled) return;
+        settled = true;
         console.error('Camera error:', err);
         camPreview.hidden = true;
         camErrorEl.hidden = false;
