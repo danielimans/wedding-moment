@@ -173,6 +173,46 @@
     </div>
   </section>
 
+  <!-- ── LOVE STORIES ── -->
+  <section class="section" id="story-section">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="section-title">Share a Love Story</h2>
+        <p class="section-sub">Write a short memory and pair it with the perfect song</p>
+      </div>
+
+      <div class="story-form-card">
+        <div class="meta-row">
+          <label for="story-name">Your Name</label>
+          <input type="text" id="story-name" placeholder="Your name" maxlength="40" />
+        </div>
+        <div class="meta-row">
+          <label for="story-title">Story Title</label>
+          <input type="text" id="story-title" placeholder="e.g. How We Met" maxlength="60" />
+        </div>
+        <div class="meta-row">
+          <label for="story-text">Your Short Story</label>
+          <textarea id="story-text" placeholder="Tell your favorite memory of Liyana & Daniel..." maxlength="800"
+            rows="5"></textarea>
+          <span class="char-count" id="story-char-count">0 / 800</span>
+        </div>
+        <div class="meta-row">
+          <label for="story-song">Song for this Moment</label>
+          <input type="text" id="story-song" placeholder="Paste a YouTube or Spotify song link (optional)" />
+          <span class="field-hint">&#127925; This song will play alongside your story</span>
+        </div>
+        <button class="btn-primary" id="post-story-btn">Share Story &#128214;&#127925;</button>
+      </div>
+
+      <div class="stories-wall" id="stories-wall">
+        <div class="gallery-empty">
+          <div class="empty-icon">&#128214;</div>
+          <p>Be the first to share a love story!</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ── FOOTER ── -->
   <footer class="footer">
     <div class="container">
