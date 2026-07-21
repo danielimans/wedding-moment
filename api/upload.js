@@ -18,9 +18,10 @@ export default async function handler(req, res) {
     const caption = decodeURIComponent(req.headers['x-caption'] || '');
     const isVideo = req.headers['x-is-video'] === 'true';
 
-    // Upload file stream directly to Vercel Blob
+    // Upload file stream to Vercel Blob (using default or addRandomSuffix)
     const blob = await put(`wedding-media/${Date.now()}-${filename}`, req, {
       access: 'public',
+      addRandomSuffix: true
     });
 
     const newItem = {
