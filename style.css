@@ -445,12 +445,12 @@ body {
 
 .preview-thumb {
   position: relative;
-  width: 76px;
-  height: 76px;
-  border-radius: 10px;
+  width: 128px;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
   animation: thumbIn 0.3s ease;
+  background: var(--white);
 }
 
 @keyframes thumbIn {
@@ -465,19 +465,26 @@ body {
   }
 }
 
+.preview-thumb .preview-media-wrap {
+  width: 128px;
+  height: 128px;
+  overflow: hidden;
+}
+
 .preview-thumb img,
 .preview-thumb video {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: filter 0.15s ease;
 }
 
 .preview-thumb .remove-thumb {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 18px;
-  height: 18px;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
   background: rgba(0, 0, 0, 0.55);
   color: white;
   border: none;
@@ -488,17 +495,65 @@ body {
   align-items: center;
   justify-content: center;
   line-height: 1;
+  z-index: 2;
 }
 
 .preview-thumb .vid-badge {
   position: absolute;
   bottom: 3px;
-  left: 3px;
+  left: 5px;
   background: rgba(0, 0, 0, 0.55);
   color: white;
   font-size: 9px;
   padding: 2px 5px;
   border-radius: 4px;
+  z-index: 2;
+}
+
+/* Filter swatches on preview thumbs */
+.filter-swatches {
+  display: flex;
+  gap: 5px;
+  padding: 7px 6px;
+  overflow-x: auto;
+  background: var(--cream, #fbf6ef);
+}
+
+.filter-swatch {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  transition: var(--transition);
+}
+
+.filter-swatch.active {
+  border-color: var(--rose, #e8a0b0);
+  transform: scale(1.12);
+}
+
+.filter-swatch-label {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px;
+  white-space: nowrap;
+  color: var(--text-muted, #8a7a70);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.filter-swatch:hover .filter-swatch-label,
+.filter-swatch.active .filter-swatch-label {
+  opacity: 1;
 }
 
 .btn-upload {
@@ -1430,6 +1485,433 @@ body {
   padding: 2px 6px;
   border-radius: 5px;
   font-size: 0.82rem;
+}
+
+/* ── STORIES (IG-style) ── */
+.stories-bar {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  padding: 6px 4px 16px;
+  scrollbar-width: thin;
+}
+
+.story-bubble {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: 78px;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.story-ring {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, var(--rose, #e8a0b0), var(--gold, #c9a84c));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.story-ring.seen {
+  background: #e2d8d2;
+}
+
+.story-ring.add-ring {
+  background: none;
+  border: 2px dashed var(--rose, #e8a0b0);
+}
+
+.story-avatar-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--white);
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.3rem;
+  color: var(--rose-deep, #7c2d44);
+  overflow: hidden;
+  border: 2px solid var(--white);
+}
+
+.story-avatar-inner.add-inner {
+  font-size: 1.6rem;
+  color: var(--rose, #e8a0b0);
+  font-weight: 600;
+}
+
+.story-bubble-label {
+  font-size: 0.72rem;
+  color: var(--text-soft);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 78px;
+}
+
+/* ── Story capture modal ── */
+.story-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 8, 10, 0.92);
+}
+
+.story-modal-box {
+  position: relative;
+  width: min(420px, 94vw);
+  height: min(88vh, 780px);
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.story-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.story-capture-stage {
+  position: relative;
+  flex: 1;
+  background: #000;
+  overflow: hidden;
+}
+
+.story-capture-stage video,
+.story-capture-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#story-camera-preview {
+  transform: scaleX(-1);
+}
+
+.story-rec-timer {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  background: rgba(220, 50, 50, 0.85);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+}
+
+.story-cam-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 30px;
+  color: #f2e8e8;
+}
+
+.story-cam-error-sub {
+  font-size: 0.82rem;
+  color: #cbb;
+  margin-bottom: 10px;
+}
+
+.story-cam-error-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.story-upload-fallback-btn {
+  display: inline-block;
+  cursor: pointer;
+}
+
+.story-mode-toggle {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  padding: 12px 0 6px;
+  background: #111;
+}
+
+.story-mode-btn {
+  background: none;
+  border: none;
+  color: #8a8a8a;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 4px 2px;
+  border-bottom: 2px solid transparent;
+}
+
+.story-mode-btn.active {
+  color: #fff;
+  border-bottom-color: var(--rose, #e8a0b0);
+}
+
+.story-capture-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 26px 22px;
+  background: #111;
+}
+
+.story-shutter-spacer,
+.story-flip-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.story-flip-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.story-shutter-btn {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.story-shutter-btn:active {
+  transform: scale(0.9);
+}
+
+.story-shutter-btn.recording {
+  background: #e74c3c;
+  border-color: rgba(231, 76, 60, 0.4);
+}
+
+.story-review-controls {
+  background: #111;
+  padding: 14px 20px 20px;
+}
+
+.story-review-controls .meta-row label {
+  color: #cbb;
+}
+
+.story-review-controls .meta-row input {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+.story-review-controls .meta-row input::placeholder {
+  color: #8a8a8a;
+}
+
+.story-review-btns {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.story-review-btns .btn-secondary,
+.story-review-btns .btn-primary {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ── Story viewer (full-screen playback) ── */
+.story-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 310;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-viewer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+.story-viewer-box {
+  position: relative;
+  width: min(420px, 100vw);
+  height: min(100vh, 860px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.story-progress-row {
+  display: flex;
+  gap: 4px;
+  padding: 10px 10px 0;
+  position: relative;
+  z-index: 4;
+}
+
+.story-progress-seg {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+
+.story-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: #fff;
+}
+
+.story-viewer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  position: relative;
+  z-index: 4;
+}
+
+.story-viewer-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #444;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.8rem;
+  font-family: 'Cormorant Garamond', serif;
+}
+
+.story-viewer-meta {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.story-viewer-name {
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.story-viewer-time {
+  color: #ccc;
+  font-size: 0.72rem;
+}
+
+.story-viewer-close {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.story-viewer-media {
+  flex: 1;
+  position: relative;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-viewer-media img,
+.story-viewer-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.story-viewer-caption {
+  position: absolute;
+  bottom: 26px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #fff;
+  font-size: 0.9rem;
+  padding: 0 24px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  z-index: 4;
+}
+
+.story-nav-zone {
+  position: absolute;
+  top: 60px;
+  bottom: 0;
+  width: 34%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.story-nav-zone.prev {
+  left: 0;
+}
+
+.story-nav-zone.next {
+  right: 0;
 }
 
 /* ── QR MODAL ── */
