@@ -17,6 +17,7 @@ export default async function handler(req, res) {
     const name = decodeURIComponent(req.headers['x-guest-name'] || 'Anonymous Guest');
     const caption = decodeURIComponent(req.headers['x-caption'] || '');
     const isVideo = req.headers['x-is-video'] === 'true';
+    const isStory = req.headers['x-is-story'] === 'true';
 
     // Upload file stream to Vercel Blob (using default or addRandomSuffix)
     const blob = await put(`wedding-media/${Date.now()}-${filename}`, req, {
@@ -31,7 +32,8 @@ export default async function handler(req, res) {
       type: isVideo ? 'video' : 'image',
       storageUrl: blob.url,
       ts: Date.now(),
-      likes: 0
+      likes: 0,
+      isStory: isStory
     };
 
     // Store item in KV store array (or fallback to memory array if KV env not bound yet)

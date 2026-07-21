@@ -129,6 +129,7 @@
         mediaItems = data.items || [];
         galleryLoaded = true;
         renderGallery();
+        renderStoriesRow();
         updateLiveBadge();
       }
     } catch (err) {
@@ -283,6 +284,13 @@
       btn.disabled = pendingFiles.length === 0;
     }
 
+    // Expose hook for camera uploads
+    window.addCapturedFile = function(file) {
+      pendingFiles.push(file);
+      renderThumb(file);
+      updateBtn();
+    };
+
     btn.addEventListener('click', async () => {
       if (pendingFiles.length === 0) return;
 
@@ -305,8 +313,29 @@
         let completed = 0;
         const totalFiles = processedFiles.length;
 
+        const postToGallery = document.getElementById('post-to-gallery').checked;
+        const postToStories = document.getElementById('post-to-stories').checked;
+        
+        const sendToGallery = postToGallery || !postToStories;
+        const sendToStories = postToStories;
+
+        const uploadQueue = [];
         for (let i = 0; i < totalFiles; i++) {
           const file = processedFiles[i];
+          if (sendToGallery) {
+            uploadQueue.push({ file, isStory: false });
+          }
+          if (sendToStories) {
+            uploadQueue.push({ file, isStory: true });
+          }
+        }
+
+        const totalUploads = uploadQueue.length;
+
+        for (let i = 0; i < totalUploads; i++) {
+          const item = uploadQueue[i];
+          const file = item.file;
+          const isStoryFlag = item.isStory;
           const isVideo = file.type.startsWith('video/');
 
           await new Promise((resolve, reject) => {
@@ -316,12 +345,13 @@
             xhr.setRequestHeader('x-guest-name', encodeURIComponent(name));
             xhr.setRequestHeader('x-caption', encodeURIComponent(caption));
             xhr.setRequestHeader('x-is-video', isVideo ? 'true' : 'false');
+            xhr.setRequestHeader('x-is-story', isStoryFlag ? 'true' : 'false');
             xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
 
             xhr.upload.onprogress = (e) => {
               if (e.lengthComputable) {
                 const filePct = (e.loaded / e.total) * 100;
-                const overallPct = ((completed + (filePct / 100)) / totalFiles) * 100;
+                const overallPct = ((completed + (filePct / 100)) / totalUploads) * 100;
                 showProgressBar(overallPct);
               }
             };
@@ -329,7 +359,7 @@
             xhr.onload = () => {
               if (xhr.status >= 200 && xhr.status < 300) {
                 completed++;
-                showProgressBar((completed / totalFiles) * 100);
+                showProgressBar((completed / totalUploads) * 100);
                 resolve();
               } else {
                 try {
@@ -385,8 +415,9 @@
   }
 
   function getFiltered() {
-    if (currentFilter === 'all') return mediaItems;
-    return mediaItems.filter(m => m.type === currentFilter);
+    const nonStories = mediaItems.filter(m => !m.isStory);
+    if (currentFilter === 'all') return nonStories;
+    return nonStories.filter(m => m.type === currentFilter);
   }
 
   function renderGallery() {
@@ -697,6 +728,497 @@
   }
 
   /* ════════════════════════════════════════
+     CAMERA LOGIC
+  ════════════════════════════════════════ */
+  let cameraStream = null;
+  let cameraFacingMode = 'user';
+  let cameraMode = 'photo';
+  let mediaRecorder = null;
+  let recordedChunks = [];
+  let recordingInterval = null;
+  let recordingStartTime = null;
+
+  function initCamera() {
+    const trigger = document.getElementById('open-camera-btn');
+    const modal = document.getElementById('camera-modal');
+    const closeBtn = document.getElementById('camera-close');
+    const video = document.getElementById('camera-video');
+    const flipBtn = document.getElementById('camera-flip-btn');
+    const captureBtn = document.getElementById('camera-capture-btn');
+    const retryBtn = document.getElementById('camera-retry-btn');
+    const useBtn = document.getElementById('camera-use-btn');
+    const photoModeBtn = document.getElementById('mode-btn-photo');
+    const videoModeBtn = document.getElementById('mode-btn-video');
+    const previewContainer = document.getElementById('camera-preview-container');
+    const previewImg = document.getElementById('camera-preview-img');
+    const previewVid = document.getElementById('camera-preview-vid');
+    const recIndicator = document.getElementById('camera-recording-indicator');
+    const timerLabel = document.getElementById('recording-timer');
+    let capturedFile = null;
+
+    trigger.addEventListener('click', async () => {
+      modal.removeAttribute('hidden');
+      document.body.style.overflow = 'hidden';
+      await startCamera();
+    });
+
+    closeBtn.addEventListener('click', stopCameraAndClose);
+    document.getElementById('camera-backdrop').addEventListener('click', stopCameraAndClose);
+
+    function stopCameraAndClose() {
+      stopCamera();
+      modal.setAttribute('hidden', '');
+      document.body.style.overflow = '';
+      resetCameraUI();
+    }
+
+    async function startCamera() {
+      stopCamera();
+      try {
+        const constraints = {
+          video: { facingMode: cameraFacingMode },
+          audio: cameraMode === 'video'
+        };
+        cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = cameraStream;
+        video.play().catch(() => {});
+        video.hidden = false;
+      } catch (err) {
+        console.error('Camera access failed:', err);
+        showToast('❌ Camera access failed: ' + (err.message || 'Check permissions'));
+        stopCameraAndClose();
+      }
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      video.srcObject = null;
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      clearInterval(recordingInterval);
+    }
+
+    function resetCameraUI() {
+      capturedFile = null;
+      previewContainer.hidden = true;
+      previewImg.hidden = true;
+      previewVid.hidden = true;
+      previewVid.src = '';
+      video.hidden = false;
+      captureBtn.hidden = false;
+      retryBtn.hidden = true;
+      useBtn.hidden = true;
+      flipBtn.hidden = false;
+      recIndicator.hidden = true;
+      document.querySelector('.camera-container').classList.remove('recording');
+    }
+
+    flipBtn.addEventListener('click', async () => {
+      cameraFacingMode = cameraFacingMode === 'user' ? 'environment' : 'user';
+      await startCamera();
+    });
+
+    photoModeBtn.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') return;
+      cameraMode = 'photo';
+      photoModeBtn.classList.add('active');
+      videoModeBtn.classList.remove('active');
+      resetCameraUI();
+      startCamera();
+    });
+
+    videoModeBtn.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') return;
+      cameraMode = 'video';
+      videoModeBtn.classList.add('active');
+      photoModeBtn.classList.remove('active');
+      resetCameraUI();
+      startCamera();
+    });
+
+    captureBtn.addEventListener('click', () => {
+      if (cameraMode === 'photo') {
+        snapPhoto();
+      } else {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          stopVideoRecording();
+        } else {
+          startVideoRecording();
+        }
+      }
+    });
+
+    retryBtn.addEventListener('click', () => {
+      resetCameraUI();
+      startCamera();
+    });
+
+    useBtn.addEventListener('click', () => {
+      if (capturedFile) {
+        if (window.addCapturedFile) {
+          window.addCapturedFile(capturedFile);
+          showToast('📸 Added captured media!');
+        }
+        stopCameraAndClose();
+      }
+    });
+
+    function snapPhoto() {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      if (cameraFacingMode === 'user') {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => {
+        const file = new File([blob], `snap-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        capturedFile = file;
+
+        previewImg.src = URL.createObjectURL(blob);
+        previewImg.hidden = false;
+        previewContainer.hidden = false;
+        video.hidden = true;
+        
+        captureBtn.hidden = true;
+        retryBtn.hidden = false;
+        useBtn.hidden = false;
+        flipBtn.hidden = true;
+      }, 'image/jpeg', 0.9);
+    }
+
+    function startVideoRecording() {
+      recordedChunks = [];
+      const options = { mimeType: 'video/webm;codecs=vp9' };
+      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+        options.mimeType = 'video/webm;codecs=vp8';
+        if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+          options.mimeType = 'video/webm';
+          if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+            options.mimeType = '';
+          }
+        }
+      }
+
+      try {
+        mediaRecorder = new MediaRecorder(cameraStream, options);
+      } catch (e) {
+        mediaRecorder = new MediaRecorder(cameraStream);
+      }
+
+      mediaRecorder.ondataavailable = e => {
+        if (e.data && e.data.size > 0) {
+          recordedChunks.push(e.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'video/webm' });
+        const ext = (mediaRecorder.mimeType && mediaRecorder.mimeType.includes('mp4')) ? 'mp4' : 'webm';
+        capturedFile = new File([blob], `clip-${Date.now()}.${ext}`, { type: blob.type });
+
+        previewVid.src = URL.createObjectURL(blob);
+        previewVid.hidden = false;
+        previewContainer.hidden = false;
+        previewVid.play().catch(() => {});
+        video.hidden = true;
+
+        captureBtn.hidden = true;
+        retryBtn.hidden = false;
+        useBtn.hidden = false;
+        flipBtn.hidden = true;
+      };
+
+      mediaRecorder.start();
+      document.querySelector('.camera-container').classList.add('recording');
+      recIndicator.hidden = false;
+      recordingStartTime = Date.now();
+      timerLabel.textContent = '00:00';
+
+      recordingInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+        const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const secs = String(elapsed % 60).padStart(2, '0');
+        timerLabel.textContent = `${mins}:${secs}`;
+
+        if (elapsed >= 15) {
+          stopVideoRecording();
+        }
+      }, 1000);
+    }
+
+    function stopVideoRecording() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
+      clearInterval(recordingInterval);
+      recIndicator.hidden = true;
+      document.querySelector('.camera-container').classList.remove('recording');
+    }
+  }
+
+  /* ════════════════════════════════════════
+     STORIES LOGIC
+  ════════════════════════════════════════ */
+  let groupedStories = {};
+  let currentStoryGroupKey = null;
+  let currentStoryIndex = 0;
+  let storyPlayTimeout = null;
+  let storyStartTime = 0;
+  let storyDuration = 5000;
+  let storyPaused = false;
+
+  function initStories() {
+    const viewer = document.getElementById('story-viewer');
+    const closeBtn = document.getElementById('story-viewer-close');
+    const prevBtn = document.getElementById('story-viewer-prev-btn');
+    const nextBtn = document.getElementById('story-viewer-next-btn');
+
+    closeBtn.addEventListener('click', closeStoryViewer);
+    document.getElementById('story-viewer-backdrop').addEventListener('click', closeStoryViewer);
+
+    prevBtn.addEventListener('click', () => navigateStory(-1));
+    nextBtn.addEventListener('click', () => navigateStory(1));
+
+    document.querySelectorAll('.viewer-react-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const reaction = e.currentTarget.dataset.reaction;
+        spawnFloatingReaction(reaction);
+      });
+    });
+  }
+
+  function getStoryViewedState() {
+    try {
+      return JSON.parse(localStorage.getItem('viewedStories')) || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function setStoryViewed(id) {
+    try {
+      const viewed = getStoryViewedState();
+      viewed[id] = true;
+      localStorage.setItem('viewedStories', JSON.stringify(viewed));
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function renderStoriesRow() {
+    const scrollContainer = document.getElementById('stories-scroll');
+    if (!scrollContainer) return;
+    scrollContainer.innerHTML = '';
+
+    groupedStories = {};
+    const stories = mediaItems.filter(m => m.isStory);
+    
+    if (stories.length === 0) {
+      document.getElementById('stories-row-container').style.display = 'none';
+      return;
+    }
+    document.getElementById('stories-row-container').style.display = 'block';
+
+    stories.forEach(item => {
+      const name = item.name || 'Anonymous Guest';
+      if (!groupedStories[name]) {
+        groupedStories[name] = [];
+      }
+      groupedStories[name].push(item);
+    });
+
+    Object.keys(groupedStories).forEach(name => {
+      groupedStories[name].sort((a, b) => a.ts - b.ts);
+    });
+
+    const viewedMap = getStoryViewedState();
+
+    Object.keys(groupedStories).forEach(name => {
+      const group = groupedStories[name];
+      const isGroupViewed = group.every(item => viewedMap[item.id]);
+
+      const bubble = document.createElement('div');
+      bubble.className = `story-bubble ${isGroupViewed ? 'viewed' : ''}`;
+      
+      const initialsText = initials(name);
+      const latestStory = group[group.length - 1];
+
+      bubble.innerHTML = `
+        <div class="story-avatar-wrap">
+          <div class="story-avatar">
+            ${latestStory.type === 'image' 
+              ? `<img src="${escHtml(latestStory.storageUrl)}" style="width:100%;height:100%;object-fit:cover;" />` 
+              : initialsText}
+          </div>
+        </div>
+        <div class="story-username">${escHtml(name)}</div>
+      `;
+
+      bubble.addEventListener('click', () => {
+        openStoryViewer(name);
+      });
+
+      scrollContainer.appendChild(bubble);
+    });
+  }
+
+  function openStoryViewer(name) {
+    currentStoryGroupKey = name;
+    const group = groupedStories[name];
+    const viewedMap = getStoryViewedState();
+    let startIndex = group.findIndex(item => !viewedMap[item.id]);
+    if (startIndex === -1) startIndex = 0;
+
+    currentStoryIndex = startIndex;
+    
+    const viewer = document.getElementById('story-viewer');
+    viewer.removeAttribute('hidden');
+    document.body.style.overflow = 'hidden';
+
+    playStory();
+  }
+
+  function closeStoryViewer() {
+    clearTimeout(storyPlayTimeout);
+    storyPaused = true;
+    const mediaContainer = document.getElementById('story-viewer-media');
+    const oldVid = mediaContainer.querySelector('video');
+    if (oldVid) oldVid.pause();
+
+    const viewer = document.getElementById('story-viewer');
+    viewer.setAttribute('hidden', '');
+    document.body.style.overflow = '';
+    
+    renderStoriesRow();
+  }
+
+  function playStory() {
+    clearTimeout(storyPlayTimeout);
+    const group = groupedStories[currentStoryGroupKey];
+    if (!group) return;
+    const item = group[currentStoryIndex];
+    if (!item) {
+      const keys = Object.keys(groupedStories);
+      const currentKeyIdx = keys.indexOf(currentStoryGroupKey);
+      if (currentKeyIdx < keys.length - 1) {
+        openStoryViewer(keys[currentKeyIdx + 1]);
+      } else {
+        closeStoryViewer();
+      }
+      return;
+    }
+
+    setStoryViewed(item.id);
+
+    document.getElementById('story-viewer-name').textContent = item.name;
+    document.getElementById('story-viewer-avatar').textContent = initials(item.name);
+    document.getElementById('story-viewer-time').textContent = fmtDate(item.ts);
+    document.getElementById('story-viewer-caption').textContent = item.caption || '';
+
+    const mediaContainer = document.getElementById('story-viewer-media');
+    mediaContainer.innerHTML = '';
+
+    const progressContainer = document.getElementById('story-viewer-progress');
+    progressContainer.innerHTML = '';
+    group.forEach((story, idx) => {
+      const segment = document.createElement('div');
+      segment.className = `story-progress-segment ${idx < currentStoryIndex ? 'completed' : ''}`;
+      const fill = document.createElement('div');
+      fill.className = 'story-progress-fill';
+      segment.appendChild(fill);
+      progressContainer.appendChild(segment);
+    });
+
+    storyDuration = 5000;
+
+    if (item.type === 'image') {
+      const img = document.createElement('img');
+      img.src = item.storageUrl;
+      mediaContainer.appendChild(img);
+      startStoryTimer(storyDuration);
+    } else {
+      const vid = document.createElement('video');
+      vid.src = item.storageUrl;
+      vid.autoplay = true;
+      vid.playsInline = true;
+      vid.muted = false;
+      
+      vid.onloadedmetadata = () => {
+        storyDuration = Math.min(15000, vid.duration * 1000) || 10000;
+        startStoryTimer(storyDuration);
+      };
+
+      vid.onended = () => {
+        navigateStory(1);
+      };
+
+      mediaContainer.appendChild(vid);
+    }
+  }
+
+  function startStoryTimer(duration) {
+    const progressFills = document.querySelectorAll('.story-progress-fill');
+    const activeFill = progressFills[currentStoryIndex];
+    if (activeFill) {
+      activeFill.style.transition = 'none';
+      activeFill.style.width = '0%';
+      activeFill.offsetWidth;
+      activeFill.style.transition = `width ${duration}ms linear`;
+      activeFill.style.width = '100%';
+    }
+
+    storyStartTime = Date.now();
+    storyPlayTimeout = setTimeout(() => {
+      navigateStory(1);
+    }, duration);
+  }
+
+  function navigateStory(direction) {
+    clearTimeout(storyPlayTimeout);
+    const group = groupedStories[currentStoryGroupKey];
+    if (!group) return;
+
+    currentStoryIndex += direction;
+    if (currentStoryIndex < 0) {
+      const keys = Object.keys(groupedStories);
+      const currentKeyIdx = keys.indexOf(currentStoryGroupKey);
+      if (currentKeyIdx > 0) {
+        const prevKey = keys[currentKeyIdx - 1];
+        currentStoryGroupKey = prevKey;
+        currentStoryIndex = groupedStories[prevKey].length - 1;
+        playStory();
+      } else {
+        currentStoryIndex = 0;
+        playStory();
+      }
+    } else {
+      playStory();
+    }
+  }
+
+  function spawnFloatingReaction(emoji) {
+    const container = document.querySelector('.story-viewer-container');
+    if (!container) return;
+
+    const div = document.createElement('div');
+    div.className = 'floating-reaction';
+    div.textContent = emoji;
+    div.style.left = `${30 + Math.random() * 40}%`;
+    container.appendChild(div);
+
+    div.addEventListener('animationend', () => {
+      div.remove();
+    });
+  }
+
+  /* ════════════════════════════════════════
      INIT ALL
   ════════════════════════════════════════ */
   document.addEventListener('DOMContentLoaded', () => {
@@ -704,6 +1226,8 @@
     createPetals();
     initNav();
     initUpload();
+    initCamera();
+    initStories();
     initGallery();
     initLightbox();
     initMessages();

@@ -70,6 +70,7 @@
           <p class="upload-text">Drag &amp; drop photos or videos here</p>
           <p class="upload-hint">or click to browse · max 100 MB each</p>
           <input type="file" id="file-input" multiple accept="image/*,video/*" hidden />
+          <button type="button" class="btn-camera-trigger" id="open-camera-btn">📷 Use Camera</button>
         </div>
 
         <!-- Upload progress bar -->
@@ -89,6 +90,19 @@
             <label for="upload-caption">Caption (optional)</label>
             <input type="text" id="upload-caption" placeholder="A sweet little note..." maxlength="120" />
           </div>
+          <div class="meta-row post-dest-row">
+            <label>Share to</label>
+            <div class="dest-toggles">
+              <label class="dest-toggle">
+                <input type="checkbox" id="post-to-gallery" checked />
+                <span>Gallery 🖼️</span>
+              </label>
+              <label class="dest-toggle">
+                <input type="checkbox" id="post-to-stories" />
+                <span>Story ✨</span>
+              </label>
+            </div>
+          </div>
           <div class="preview-strip" id="preview-strip"></div>
           <button class="btn-upload" id="upload-btn" disabled>
             <span id="upload-btn-text">Post to Gallery ✨</span>
@@ -105,6 +119,14 @@
       <div class="section-header">
         <h2 class="section-title">Our Memory Gallery</h2>
         <p class="section-sub">Every picture tells a story — add yours</p>
+      </div>
+
+      <!-- Instagram Stories Row -->
+      <div class="stories-row-container" id="stories-row-container">
+        <div class="stories-title">Stories ✨</div>
+        <div class="stories-scroll" id="stories-scroll">
+          <!-- Story bubbles injected dynamically -->
+        </div>
       </div>
 
       <div class="gallery-controls">
@@ -194,6 +216,73 @@
     <div class="lightbox-content" id="lb-content"></div>
     <div class="lightbox-info" id="lb-info"></div>
     <a class="lightbox-download" id="lb-download" target="_blank" rel="noopener">&#8681; Download</a>
+  </div>
+
+  <!-- ── CAMERA MODAL ── -->
+  <div class="camera-modal" id="camera-modal" hidden>
+    <div class="camera-backdrop" id="camera-backdrop"></div>
+    <div class="camera-container">
+      <button class="camera-close" id="camera-close">&#10005;</button>
+      <div class="camera-viewfinder">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <div class="camera-recording-indicator" id="camera-recording-indicator" hidden>
+          <span class="recording-dot"></span>
+          <span class="recording-timer" id="recording-timer">00:00</span>
+        </div>
+        <div class="camera-preview-container" id="camera-preview-container" hidden>
+          <img id="camera-preview-img" hidden />
+          <video id="camera-preview-vid" loop muted playsinline hidden></video>
+        </div>
+      </div>
+      <div class="camera-controls">
+        <div class="camera-mode-toggle" id="camera-mode-toggle">
+          <button class="mode-btn active" id="mode-btn-photo">PHOTO</button>
+          <button class="mode-btn" id="mode-btn-video">VIDEO</button>
+        </div>
+        <div class="camera-action-row">
+          <button class="camera-btn secondary-btn" id="camera-flip-btn" title="Flip Camera">🔄</button>
+          <button class="camera-capture-btn" id="camera-capture-btn" title="Capture"></button>
+          <button class="camera-btn secondary-btn" id="camera-retry-btn" title="Retake" hidden>✕</button>
+          <button class="camera-btn primary-btn" id="camera-use-btn" title="Use media" hidden>✓ Use</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STORY VIEWER MODAL ── -->
+  <div class="story-viewer" id="story-viewer" hidden>
+    <div class="story-viewer-backdrop" id="story-viewer-backdrop"></div>
+    <div class="story-viewer-container">
+      <button class="story-viewer-close" id="story-viewer-close">&#10005;</button>
+      <div class="story-viewer-progress" id="story-viewer-progress">
+        <!-- Progress segments will be generated dynamically -->
+      </div>
+      <div class="story-viewer-header">
+        <div class="story-viewer-avatar" id="story-viewer-avatar">G</div>
+        <div class="story-viewer-info">
+          <div class="story-viewer-name" id="story-viewer-name">Guest Name</div>
+          <div class="story-viewer-time" id="story-viewer-time">Just now</div>
+        </div>
+      </div>
+      
+      <!-- Tap targets for skipping -->
+      <div class="story-viewer-nav left" id="story-viewer-prev-btn"></div>
+      <div class="story-viewer-nav right" id="story-viewer-next-btn"></div>
+
+      <div class="story-viewer-media" id="story-viewer-media">
+        <!-- Active story media (img or video) will be dynamically loaded here -->
+      </div>
+
+      <div class="story-viewer-footer">
+        <div class="story-viewer-caption" id="story-viewer-caption"></div>
+        <div class="story-viewer-reactions">
+          <button class="viewer-react-btn" data-reaction="❤️">❤️</button>
+          <button class="viewer-react-btn" data-reaction="🔥">🔥</button>
+          <button class="viewer-react-btn" data-reaction="👏">👏</button>
+          <button class="viewer-react-btn" data-reaction="😍">😍</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ── QR CODE MODAL ── -->

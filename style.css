@@ -1648,3 +1648,534 @@ body {
     display: block;
   }
 }
+
+/* ── CAMERA, STORIES & STORY VIEWER ── */
+.btn-camera-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--white);
+  border: 2px solid var(--rose);
+  color: var(--rose-deep);
+  padding: 10px 18px;
+  border-radius: 30px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: var(--transition);
+}
+.btn-camera-trigger:hover {
+  background: var(--rose-light);
+  transform: translateY(-2px);
+}
+
+.post-dest-row {
+  margin-top: 12px;
+}
+.dest-toggles {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+}
+.dest-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.dest-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--rose);
+  cursor: pointer;
+}
+
+/* Stories row */
+.stories-row-container {
+  background: var(--white);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 30px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--ivory-dark);
+}
+.stories-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+.stories-scroll {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+.stories-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+.stories-scroll::-webkit-scrollbar-thumb {
+  background: var(--ivory-dark);
+  border-radius: 10px;
+}
+
+/* Story Bubble */
+.story-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 76px;
+  flex-shrink: 0;
+  cursor: pointer;
+  position: relative;
+}
+.story-avatar-wrap {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--transition);
+}
+.story-bubble.viewed .story-avatar-wrap {
+  background: #e2d9db;
+}
+.story-bubble:hover .story-avatar-wrap {
+  transform: scale(1.05);
+}
+.story-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--rose-light);
+  border: 2px solid var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 600;
+  font-size: 1.5rem;
+  color: var(--rose-deep);
+  overflow: hidden;
+  object-fit: cover;
+}
+.story-username {
+  font-size: 0.75rem;
+  margin-top: 6px;
+  color: var(--text-soft);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+/* Camera Modal */
+.camera-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.camera-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(10px);
+}
+.camera-container {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  height: 100%;
+  max-height: 800px;
+  background: #000;
+  z-index: 2001;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (max-width: 500px) {
+  .camera-container {
+    max-height: 100vh;
+    border-radius: 0;
+  }
+}
+@media (min-width: 501px) {
+  .camera-container {
+    border-radius: var(--radius);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+}
+
+.camera-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgba(0,0,0,0.5);
+  border: none;
+  color: var(--white);
+  font-size: 1.5rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.camera-viewfinder {
+  flex: 1;
+  position: relative;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.camera-viewfinder video,
+.camera-viewfinder img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-recording-indicator {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  background: rgba(232, 74, 95, 0.85);
+  padding: 6px 12px;
+  border-radius: 20px;
+  color: var(--white);
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 5;
+}
+.recording-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--white);
+  border-radius: 50%;
+  animation: blink 1s infinite alternate;
+}
+@keyframes blink {
+  0% { opacity: 0.3; }
+  100% { opacity: 1; }
+}
+
+.camera-preview-container {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #000;
+}
+
+.camera-controls {
+  padding: 24px 20px 32px;
+  background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  z-index: 5;
+}
+
+.camera-mode-toggle {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+.camera-mode-toggle .mode-btn {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.6);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-bottom: 2px solid transparent;
+  transition: var(--transition);
+}
+.camera-mode-toggle .mode-btn.active {
+  color: var(--white);
+  border-color: var(--rose);
+}
+
+.camera-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+.camera-btn {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.25);
+  color: var(--white);
+  font-size: 1.2rem;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+.camera-btn:hover {
+  background: rgba(255,255,255,0.25);
+}
+.camera-btn.primary-btn {
+  background: var(--rose-deep);
+  border-color: var(--rose);
+  border-radius: 30px;
+  width: auto;
+  padding: 0 24px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.camera-capture-btn {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 6px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  outline: none;
+  transition: transform var(--transition), border var(--transition);
+}
+.camera-capture-btn:active {
+  transform: scale(0.92);
+}
+.camera-container.recording .camera-capture-btn {
+  background: #ff4757;
+  border-color: rgba(255, 71, 87, 0.3);
+  border-radius: 12px;
+}
+
+/* Story Viewer Modal */
+.story-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.story-viewer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.95);
+}
+.story-viewer-container {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  max-height: 850px;
+  background: #000;
+  z-index: 2001;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (max-width: 480px) {
+  .story-viewer-container {
+    max-height: 100vh;
+    border-radius: 0;
+  }
+}
+@media (min-width: 481px) {
+  .story-viewer-container {
+    border-radius: var(--radius);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+}
+
+.story-viewer-close {
+  position: absolute;
+  top: 24px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: var(--white);
+  font-size: 1.8rem;
+  cursor: pointer;
+  z-index: 10;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+}
+
+.story-viewer-progress {
+  display: flex;
+  gap: 4px;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 10;
+}
+.story-progress-segment {
+  flex: 1;
+  height: 3px;
+  background: rgba(255,255,255,0.35);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.story-progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--white);
+  transition: width linear;
+}
+.story-progress-segment.completed .story-progress-fill {
+  width: 100% !important;
+}
+
+.story-viewer-header {
+  position: absolute;
+  top: 20px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 10;
+  color: var(--white);
+}
+.story-viewer-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--rose-deep);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 600;
+  font-size: 1.1rem;
+  border: 1.5px solid var(--white);
+}
+.story-viewer-info {
+  display: flex;
+  flex-direction: column;
+}
+.story-viewer-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+}
+.story-viewer-time {
+  font-size: 0.75rem;
+  color: rgba(255,255,255,0.7);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+}
+
+.story-viewer-nav {
+  position: absolute;
+  top: 80px;
+  bottom: 120px;
+  width: 25%;
+  z-index: 5;
+  cursor: pointer;
+}
+.story-viewer-nav.left {
+  left: 0;
+}
+.story-viewer-nav.right {
+  right: 0;
+  width: 75%; /* right click is much larger for intuitive skip */
+}
+
+.story-viewer-media {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+.story-viewer-media img,
+.story-viewer-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.story-viewer-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20px 16px 32px;
+  background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.4) 60%, rgba(0,0,0,0) 100%);
+  z-index: 10;
+  color: var(--white);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.story-viewer-caption {
+  font-size: 0.95rem;
+  text-align: center;
+  line-height: 1.4;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+.story-viewer-reactions {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+.viewer-react-btn {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.25);
+  color: var(--white);
+  font-size: 1.25rem;
+  padding: 8px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: transform 0.2s, background 0.2s;
+}
+.viewer-react-btn:hover {
+  background: rgba(255,255,255,0.25);
+  transform: scale(1.1);
+}
+.viewer-react-btn:active {
+  transform: scale(0.9);
+}
+
+/* Floating reaction animation */
+.floating-reaction {
+  position: absolute;
+  bottom: 80px;
+  font-size: 2.5rem;
+  pointer-events: none;
+  animation: floatUp 1.2s ease-out forwards;
+  z-index: 100;
+}
+@keyframes floatUp {
+  0% {
+    transform: translateY(0) scale(0.5);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-20px) scale(1.2);
+  }
+  100% {
+    transform: translateY(-200px) rotate(15deg) scale(1);
+    opacity: 0;
+  }
+}
+}
