@@ -345,10 +345,18 @@
           const task    = ref.put(file);
 
           return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              task.cancel();
+              reject(new Error('STORAGE_TIMEOUT'));
+            }, 15000);
+
             task.on('state_changed',
               snap  => onProgress(i, snap),
-              reject,
-              () => ref.getDownloadURL().then(url => resolve({ url, path, isVideo }))
+              err => { clearTimeout(timer); reject(err); },
+              () => {
+                clearTimeout(timer);
+                ref.getDownloadURL().then(url => resolve({ url, path, isVideo })).catch(reject);
+              }
             );
           });
         }));
@@ -378,8 +386,8 @@
 
       } catch (err) {
         console.error('Upload error:', err);
-        if (err.code === 'storage/unauthorized') {
-          showToast('❌ Storage not set up yet — activate it in Firebase Console');
+        if (err.message === 'STORAGE_TIMEOUT' || err.code === 'storage/unauthorized' || err.code === 'storage/bucket-not-found') {
+          showToast('❌ Upload timed out. Please activate Firebase Storage in Console!');
         } else {
           showToast('❌ Upload failed. Please try again.');
         }
