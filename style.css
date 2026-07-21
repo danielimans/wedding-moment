@@ -518,54 +518,180 @@ body {
 }
 .gallery-item video { max-height: 320px; }
 
-.gallery-item-footer {
-  padding: 12px 14px;
-  border-top: 1px solid var(--rose-light);
+/* ── MODERN GALLERY CARDS (.gallery-card) ── */
+.gallery-card {
+  break-inside: avoid;
+  margin-bottom: 20px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--white);
+  box-shadow: 0 8px 25px rgba(124, 45, 68, 0.08);
+  border: 1px solid var(--rose-light);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  animation: itemIn 0.4s ease;
 }
-.gallery-item-name {
+.gallery-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 14px 35px rgba(124, 45, 68, 0.15);
+}
+
+.card-media-wrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  background: #fdf8fa;
+}
+.card-media-wrap img,
+.card-media-wrap video {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.card-media-wrap:hover img,
+.card-media-wrap:hover video {
+  transform: scale(1.03);
+}
+
+.vid-badge-card {
+  position: absolute;
+  top: 12px; right: 12px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  backdrop-filter: blur(4px);
+}
+.play-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.2);
+  opacity: 0.8;
+  transition: opacity 0.3s ease;
+}
+.play-overlay span {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--rose-deep);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem;
+  padding-left: 3px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+.card-media-wrap:hover .play-overlay { opacity: 1; }
+
+.card-body {
+  padding: 16px;
+}
+.card-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.author-avatar {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--rose-light), #fce7ef);
+  color: var(--rose-deep);
+  font-weight: 600;
+  font-size: 0.82rem;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--rose-light);
+  flex-shrink: 0;
+}
+.author-info {
+  display: flex;
+  flex-direction: column;
+}
+.author-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.card-time {
+  font-size: 0.72rem;
+  color: #a08898;
+}
+.card-caption {
+  font-size: 0.88rem;
+  color: var(--text-soft);
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #f6ecf1;
+}
+.like-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fdf6f9;
+  border: 1px solid var(--rose-light);
+  border-radius: 20px;
+  padding: 5px 12px;
   font-size: 0.82rem;
   font-weight: 600;
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.like-btn:hover {
+  background: var(--rose-light);
   color: var(--rose-deep);
 }
-.gallery-item-caption {
-  font-size: 0.82rem;
-  color: var(--text-soft);
-  margin-top: 3px;
-  line-height: 1.4;
+.like-btn.liked {
+  background: #ffe6ef;
+  border-color: var(--rose);
+  color: var(--rose-deep);
 }
-.gallery-item-meta {
-  font-size: 0.72rem;
-  color: #bba0b0;
-  margin-top: 6px;
+.like-pop {
+  animation: popHeart 0.35s ease;
 }
-.gallery-item-actions {
+@keyframes popHeart {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+.card-actions-right {
   display: flex;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 6px;
 }
-.item-action-btn {
-  flex: 1;
-  padding: 7px;
-  border: 1.5px solid var(--rose-light);
+.action-btn {
+  background: #fdf6f9;
+  border: 1px solid var(--rose-light);
   border-radius: 8px;
-  background: transparent;
+  padding: 5px 10px;
   font-size: 0.78rem;
   font-weight: 500;
   color: var(--text-soft);
   cursor: pointer;
-  transition: var(--transition);
-  display: flex; align-items: center; justify-content: center; gap: 5px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s ease;
 }
-.item-action-btn:hover {
+.action-btn:hover {
   background: var(--rose-light);
-  border-color: var(--rose);
   color: var(--rose-deep);
-}
-.item-action-btn.liked {
-  background: var(--rose-light);
   border-color: var(--rose);
-  color: var(--rose-deep);
 }
+
 
 /* ── MESSAGES ── */
 .message-form-card {
