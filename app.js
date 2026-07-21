@@ -123,7 +123,7 @@
     nav.className = 'nav';
     nav.id = 'navbar';
     nav.innerHTML = `
-      <div class="nav-brand">Liyana &amp; Daniel Iman</div>
+      <div class="nav-brand">Yana &amp; Daniel</div>
       <ul class="nav-links">
         <li><a href="#" onclick="scrollToSection('upload-section');return false;">Upload</a></li>
         <li><a href="#" onclick="scrollToSection('gallery-section');return false;">Gallery</a></li>
