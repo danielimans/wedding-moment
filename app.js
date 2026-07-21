@@ -1,31 +1,10 @@
 // ─────────────────────────────────────────────
-// WEDDING WEBSITE — app.js  (Firebase Edition)
-// Real-time gallery · Firestore · Storage · QR
+// WEDDING WEBSITE — app.js  (Vercel Serverless & Blob Edition)
+// Native Vercel Storage · Vercel Blob · Vercel KV · QR
 // ─────────────────────────────────────────────
 
 (function () {
   'use strict';
-
-  /* ════════════════════════════════════════
-     FIREBASE INIT
-  ════════════════════════════════════════ */
-  let db, storage;
-  let firebaseReady = false;
-
-  try {
-    if (
-      typeof firebaseConfig !== 'undefined' &&
-      firebaseConfig.projectId &&
-      !firebaseConfig.projectId.startsWith('PASTE_')
-    ) {
-      firebase.initializeApp(firebaseConfig);
-      db      = firebase.firestore();
-      storage = firebase.storage();
-      firebaseReady = true;
-    }
-  } catch (e) {
-    console.error('Firebase init failed:', e);
-  }
 
   /* ════════════════════════════════════════
      STATE
@@ -53,7 +32,7 @@
 
   function fmtDate(ts) {
     if (!ts) return '';
-    const date = (ts && ts.toDate) ? ts.toDate() : new Date(ts);
+    const date = typeof ts === 'number' ? new Date(ts) : new Date(ts);
     return date.toLocaleString('en-US', {
       month: 'short', day: 'numeric',
       year: 'numeric', hour: 'numeric', minute: '2-digit'
@@ -105,6 +84,7 @@
   ════════════════════════════════════════ */
   function createPetals() {
     const container = document.getElementById('petals');
+    if (!container) return;
     for (let i = 0; i < 18; i++) {
       const p = document.createElement('div');
       p.className = 'petal';
@@ -139,39 +119,43 @@
   }
 
   /* ════════════════════════════════════════
-     FIREBASE REAL-TIME LISTENERS
+     VERCEL API DATA FETCHING & POLLING
   ════════════════════════════════════════ */
-  function startFirebaseListeners() {
-    /* Media — ordered newest first */
-    db.collection('media')
-      .orderBy('ts', 'desc')
-      .onSnapshot(
-        snap => {
-          mediaItems = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-          galleryLoaded = true;
-          renderGallery();
-          updateLiveBadge();
-        },
-        err => {
-          console.error('Media listener:', err);
-          galleryLoaded = true;
-          renderGallery();
-          if (err.code === 'permission-denied') {
-            showToast('⚠️ Firestore rules: set to "test mode" in Firebase Console');
-          }
-        }
-      );
+  async function fetchMedia() {
+    try {
+      const res = await fetch('/api/media');
+      const data = await res.json();
+      if (data.success) {
+        mediaItems = data.items || [];
+        galleryLoaded = true;
+        renderGallery();
+        updateLiveBadge();
+      }
+    } catch (err) {
+      console.error('Fetch media error:', err);
+      galleryLoaded = true;
+      renderGallery();
+    }
+  }
 
-    /* Messages — ordered newest first */
-    db.collection('messages')
-      .orderBy('ts', 'desc')
-      .onSnapshot(
-        snap => {
-          messages = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-          renderMessages();
-        },
-        err => console.error('Messages listener:', err)
-      );
+  async function fetchMessages() {
+    try {
+      const res = await fetch('/api/messages');
+      const data = await res.json();
+      if (data.success) {
+        messages = data.messages || [];
+        renderMessages();
+      }
+    } catch (err) {
+      console.error('Fetch messages error:', err);
+    }
+  }
+
+  function startDataSync() {
+    fetchMedia();
+    fetchMessages();
+    setInterval(fetchMedia, 8000);
+    setInterval(fetchMessages, 8000);
   }
 
   function updateLiveBadge() {
@@ -199,7 +183,7 @@
   }
 
   /* ════════════════════════════════════════
-     UPLOAD
+     UPLOAD LOGIC (VERCEL BLOB)
   ════════════════════════════════════════ */
   function initUpload() {
     const zone    = document.getElementById('upload-zone');
@@ -210,7 +194,6 @@
     const spinner = document.getElementById('upload-spinner');
     const pendingFiles = [];
 
-    /* ── Zone interactions ── */
     zone.addEventListener('click',     () => fileIn.click());
     zone.addEventListener('dragover',  e  => { e.preventDefault(); zone.classList.add('drag-over'); });
     zone.addEventListener('dragleave', ()  => zone.classList.remove('drag-over'));
@@ -240,7 +223,6 @@
       updateBtn();
     }
 
-    /* ── Compress image via Canvas before upload ── */
     function compressImage(file, maxPx = 1600, quality = 0.82) {
       return new Promise(resolve => {
         if (!file.type.startsWith('image/')) { resolve(file); return; }
@@ -301,12 +283,7 @@
       btn.disabled = pendingFiles.length === 0;
     }
 
-    /* ── Post button ── */
     btn.addEventListener('click', async () => {
-      if (!firebaseReady) {
-        showToast('⚠️ Firebase not configured — fill in firebase-config.js');
-        return;
-      }
       if (pendingFiles.length === 0) return;
 
       const name    = document.getElementById('guest-name').value.trim() || 'Anonymous Guest';
@@ -318,7 +295,6 @@
       showProgressBar(0);
 
       try {
-        /* ── Step 1: Compress all images first (fast, local) ── */
         btnTxt.textContent = 'Compressing…';
         btnTxt.classList.remove('hidden');
         spinner.classList.add('hidden');
@@ -326,55 +302,30 @@
         btnTxt.classList.add('hidden');
         spinner.classList.remove('hidden');
 
-        /* ── Step 2: Upload all files in parallel ── */
-        const byteTotals   = processedFiles.map(f => f.size);
-        const totalBytes   = byteTotals.reduce((a, b) => a + b, 0);
-        const transferred  = new Array(processedFiles.length).fill(0);
+        let completed = 0;
+        for (const file of processedFiles) {
+          const isVideo = file.type.startsWith('video/');
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: {
+              'x-filename': encodeURIComponent(file.name),
+              'x-guest-name': encodeURIComponent(name),
+              'x-caption': encodeURIComponent(caption),
+              'x-is-video': isVideo ? 'true' : 'false',
+              'content-type': file.type || 'application/octet-stream'
+            },
+            body: file
+          });
 
-        function onProgress(i, snap) {
-          transferred[i] = snap.bytesTransferred;
-          const pct = (transferred.reduce((a, b) => a + b, 0) / totalBytes) * 100;
-          showProgressBar(pct);
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || 'Upload failed');
+          }
+
+          completed++;
+          showProgressBar((completed / processedFiles.length) * 100);
         }
 
-        const results = await Promise.all(processedFiles.map((file, i) => {
-          const isVideo = file.type.startsWith('video/');
-          const ext     = isVideo ? (file.name.split('.').pop() || 'mp4') : 'jpg';
-          const path    = `wedding-media/${Date.now()}-${uid()}.${ext}`;
-          const ref     = storage.ref(path);
-          const task    = ref.put(file);
-
-          return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-              task.cancel();
-              reject(new Error('STORAGE_TIMEOUT'));
-            }, 15000);
-
-            task.on('state_changed',
-              snap  => onProgress(i, snap),
-              err => { clearTimeout(timer); reject(err); },
-              () => {
-                clearTimeout(timer);
-                ref.getDownloadURL().then(url => resolve({ url, path, isVideo })).catch(reject);
-              }
-            );
-          });
-        }));
-
-        /* ── Step 3: Write all Firestore docs in parallel ── */
-        await Promise.all(results.map(({ url, path, isVideo }) =>
-          db.collection('media').add({
-            name,
-            caption,
-            type:        isVideo ? 'video' : 'image',
-            storageUrl:  url,
-            storagePath: path,
-            ts:          firebase.firestore.FieldValue.serverTimestamp(),
-            likes:       0
-          })
-        ));
-
-        /* Reset form */
         pendingFiles.length = 0;
         strip.innerHTML     = '';
         document.getElementById('guest-name').value    = '';
@@ -382,15 +333,12 @@
 
         showToast('✨ Your memory is live for everyone to see!');
         hideProgressBar();
+        await fetchMedia();
         setTimeout(() => scrollToSection('gallery-section'), 500);
 
       } catch (err) {
-        console.error('Upload error:', err);
-        if (err.message === 'STORAGE_TIMEOUT' || err.code === 'storage/unauthorized' || err.code === 'storage/bucket-not-found') {
-          showToast('❌ Upload timed out. Please activate Firebase Storage in Console!');
-        } else {
-          showToast('❌ Upload failed. Please try again.');
-        }
+        console.error('Vercel Blob Upload error:', err);
+        showToast('❌ Upload failed: ' + (err.message || 'Please check Vercel Storage setup'));
         hideProgressBar();
       } finally {
         btn.disabled = false;
@@ -424,9 +372,9 @@
   function renderGallery() {
     const grid  = document.getElementById('gallery-grid');
     const stats = document.getElementById('gallery-stats');
+    if (!grid) return;
     filteredItems = getFiltered();
 
-    /* Show skeletons until first load */
     if (!galleryLoaded) return;
 
     grid.innerHTML = '';
@@ -440,89 +388,95 @@
       return;
     }
 
-    if (stats) stats.textContent = filteredItems.length + (filteredItems.length === 1 ? ' photo' : ' photos');
-    filteredItems.forEach((item, idx) => grid.appendChild(buildGalleryCard(item, idx)));
-  }
-
-  function buildGalleryCard(item, idx) {
-    const card    = document.createElement('div');
-    card.className = 'gallery-item';
-    card.dataset.id = item.id;
-
-    const isLiked  = !!likedItems[item.id];
-    const likeCnt  = item.likes || 0;
-
-    /* ── Media ── */
-    if (item.type === 'image') {
-      const img   = document.createElement('img');
-      img.src     = item.storageUrl;
-      img.alt     = item.caption || 'Wedding memory';
-      img.loading = 'lazy';
-      img.onclick = () => openLightbox(idx);
-      card.appendChild(img);
-    } else {
-      const vid         = document.createElement('video');
-      vid.src           = item.storageUrl;
-      vid.muted         = true;
-      vid.loop          = true;
-      vid.playsInline   = true;
-      vid.onclick       = () => openLightbox(idx);
-      vid.addEventListener('mouseenter', () => vid.play().catch(() => {}));
-      vid.addEventListener('mouseleave', () => vid.pause());
-      card.appendChild(vid);
+    if (stats) {
+      const count = filteredItems.length;
+      stats.textContent = `${count} ${count === 1 ? 'memory' : 'memories'}`;
     }
 
-    /* ── Footer ── */
-    const footer       = document.createElement('div');
-    footer.className   = 'gallery-item-footer';
-    footer.innerHTML   = `
-      <div class="gallery-item-name">${escHtml(item.name)}</div>
-      ${item.caption ? `<div class="gallery-item-caption">${escHtml(item.caption)}</div>` : ''}
-      <div class="gallery-item-meta">${fmtDate(item.ts)}</div>
-      <div class="gallery-item-actions">
-        <button class="item-action-btn like-btn ${isLiked ? 'liked' : ''}"
-                data-id="${item.id}">
-          ${isLiked ? '❤️' : '🤍'} <span class="like-num">${likeCnt}</span>
-        </button>
-        <button class="item-action-btn view-btn" data-idx="${idx}">🔍 View</button>
-        <a class="item-action-btn dl-btn"
-           href="${escHtml(item.storageUrl)}"
-           target="_blank" rel="noopener">⬇ Save</a>
+    filteredItems.forEach((item, idx) => {
+      const card = createCard(item, idx);
+      grid.appendChild(card);
+    });
+  }
+
+  function createCard(item, idx) {
+    const card     = document.createElement('div');
+    card.className = 'gallery-card';
+
+    const isVideo  = item.type === 'video';
+    const isLiked  = !!likedItems[item.id];
+    const likesCount = item.likes || 0;
+
+    let mediaHtml = '';
+    if (isVideo) {
+      mediaHtml = `
+        <div class="card-media-wrap video-wrap">
+          <video src="${escHtml(item.storageUrl)}" preload="metadata" muted loop playsinline></video>
+          <div class="play-overlay"><span>▶</span></div>
+          <span class="vid-badge-card">▶ Video</span>
+        </div>`;
+    } else {
+      mediaHtml = `
+        <div class="card-media-wrap">
+          <img src="${escHtml(item.storageUrl)}" alt="${escHtml(item.caption || 'Wedding memory')}" loading="lazy" />
+        </div>`;
+    }
+
+    card.innerHTML = `
+      ${mediaHtml}
+      <div class="card-body">
+        <div class="card-author">
+          <div class="author-avatar">${initials(item.name)}</div>
+          <div class="author-info">
+            <span class="author-name">${escHtml(item.name)}</span>
+            <span class="card-time">${fmtDate(item.ts)}</span>
+          </div>
+        </div>
+        ${item.caption ? `<p class="card-caption">${escHtml(item.caption)}</p>` : ''}
+        <div class="card-footer">
+          <button class="like-btn ${isLiked ? 'liked' : ''}" data-id="${item.id}">
+            <span class="heart">${isLiked ? '❤️' : '♡'}</span>
+            <span class="like-count">${likesCount}</span>
+          </button>
+          <div class="card-actions-right">
+            <button class="action-btn view-btn" data-idx="${idx}" title="View Fullscreen">🔍 View</button>
+            <a class="action-btn dl-btn" href="${escHtml(item.storageUrl)}" download target="_blank" title="Download">⬇️</a>
+          </div>
+        </div>
       </div>`;
-    card.appendChild(footer);
 
-    /* ── Like handler ── */
-    footer.querySelector('.like-btn').addEventListener('click', async e => {
+    if (isVideo) {
+      const vid  = card.querySelector('video');
+      const wrap = card.querySelector('.card-media-wrap');
+      wrap.addEventListener('mouseenter', () => vid.play().catch(() => {}));
+      wrap.addEventListener('mouseleave', () => { vid.pause(); vid.currentTime = 0; });
+      wrap.addEventListener('click',      () => openLightbox(idx));
+    } else {
+      card.querySelector('.card-media-wrap').addEventListener('click', () => openLightbox(idx));
+    }
+
+    const likeBtn = card.querySelector('.like-btn');
+    likeBtn.addEventListener('click', async e => {
       e.stopPropagation();
-      if (!firebaseReady) return;
-      const likeBtn = e.currentTarget;
-      const liked   = !!likedItems[item.id];
-
-      likeBtn.disabled = true;
-      try {
-        if (liked) {
-          delete likedItems[item.id];
-          saveLikes();
-          await db.collection('media').doc(item.id).update({
-            likes: firebase.firestore.FieldValue.increment(-1)
-          });
-        } else {
-          likedItems[item.id] = true;
-          saveLikes();
-          await db.collection('media').doc(item.id).update({
-            likes: firebase.firestore.FieldValue.increment(1)
-          });
-          likeBtn.classList.add('like-pop');
-          setTimeout(() => likeBtn.classList.remove('like-pop'), 350);
-        }
-      } catch (err) {
-        console.error('Like error:', err);
+      const liked = likedItems[item.id];
+      if (liked) {
+        delete likedItems[item.id];
+        item.likes = Math.max(0, (item.likes || 0) - 1);
+      } else {
+        likedItems[item.id] = true;
+        item.likes = (item.likes || 0) + 1;
       }
-      likeBtn.disabled = false;
+      saveLikes();
+      renderGallery();
+
+      fetch('/api/media', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: item.id, action: liked ? 'unlike' : 'like' })
+      }).catch(err => console.error('Like sync error:', err));
     });
 
-    /* ── View handler ── */
-    footer.querySelector('.view-btn').addEventListener('click', e => {
+    card.querySelector('.view-btn').addEventListener('click', e => {
       e.stopPropagation();
       openLightbox(parseInt(e.currentTarget.dataset.idx));
     });
@@ -621,10 +575,6 @@
     });
 
     postBtn.addEventListener('click', async () => {
-      if (!firebaseReady) {
-        showToast('⚠️ Firebase not configured — fill in firebase-config.js');
-        return;
-      }
       const name     = document.getElementById('msg-name').value.trim();
       const relation = document.getElementById('msg-relation').value;
       const text     = textarea.value.trim();
@@ -636,15 +586,19 @@
       postBtn.textContent = 'Sending...';
 
       try {
-        await db.collection('messages').add({
-          name, relation, text,
-          ts: firebase.firestore.FieldValue.serverTimestamp()
+        const res = await fetch('/api/messages', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name, relation, message: text })
         });
+        if (!res.ok) throw new Error('Failed to post message');
+
         document.getElementById('msg-name').value    = '';
         document.getElementById('msg-relation').value = '';
         textarea.value        = '';
         charCount.textContent = '0 / 500';
         showToast('💌 Your wishes have been shared with everyone!');
+        await fetchMessages();
       } catch (err) {
         console.error('Message error:', err);
         showToast('❌ Could not send. Please try again.');
@@ -657,6 +611,7 @@
 
   function renderMessages() {
     const wall = document.getElementById('messages-wall');
+    if (!wall) return;
     wall.innerHTML = '';
     if (messages.length === 0) {
       wall.innerHTML = '<div class="gallery-empty"><div class="empty-icon">💌</div><p>Be the first to send your wishes!</p></div>';
@@ -673,8 +628,8 @@
             ${msg.relation ? `<span class="msg-relation">${escHtml(msg.relation)}</span>` : ''}
           </div>
         </div>
-        <div class="msg-body"><span class="msg-quote-mark">&ldquo;</span>${escHtml(msg.text)}</div>
-        <div class="msg-footer">${fmtDate(msg.ts)}</div>`;
+        <div class="msg-body"><span class="msg-quote-mark">&ldquo;</span>${escHtml(msg.message || msg.text)}</div>
+        <div class="msg-footer">${fmtDate(msg.createdAt || msg.ts)}</div>`;
       wall.appendChild(card);
     });
   }
@@ -682,83 +637,49 @@
   /* ════════════════════════════════════════
      QR CODE MODAL
   ════════════════════════════════════════ */
-  function initQrModal() {
+  let qrGenerated = false;
+  function openQrModal() {
+    const modal = document.getElementById('qr-modal');
+    modal.removeAttribute('hidden');
+    document.body.style.overflow = 'hidden';
+
+    const url = window.location.origin + window.location.pathname;
+    document.getElementById('qr-url').textContent = url;
+
+    if (!qrGenerated && typeof QRCode !== 'undefined') {
+      const container = document.getElementById('qr-code-container');
+      container.innerHTML = '';
+      new QRCode(container, {
+        text:         url,
+        width:        200,
+        height:       200,
+        colorDark:    '#7c2d44',
+        colorLight:   '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+      qrGenerated = true;
+    }
+  }
+  window.openQrModal = openQrModal;
+
+  function initQr() {
     document.getElementById('qr-close').addEventListener('click',    closeQrModal);
     document.getElementById('qr-backdrop').addEventListener('click', closeQrModal);
     document.getElementById('copy-url-btn').addEventListener('click', () => {
-      const url = window.location.href;
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(url)
-          .then(() => showToast('📋 Link copied to clipboard!'))
-          .catch(() => fallbackCopy(url));
-      } else {
-        fallbackCopy(url);
-      }
-    });
-    document.addEventListener('keydown', e => {
-      if (!document.getElementById('qr-modal').hidden && e.key === 'Escape') closeQrModal();
+      const url = window.location.origin + window.location.pathname;
+      navigator.clipboard.writeText(url).then(() => showToast('📋 Link copied to clipboard!'));
     });
   }
 
-  function fallbackCopy(url) {
-    const inp = document.createElement('input');
-    inp.value = url;
-    document.body.appendChild(inp);
-    inp.select();
-    document.execCommand('copy');
-    inp.remove();
-    showToast('📋 Link copied!');
-  }
-
-  window.openQrModal = function () {
-    const modal     = document.getElementById('qr-modal');
-    const container = document.getElementById('qr-code-container');
-    const urlEl     = document.getElementById('qr-url');
-    const url       = window.location.href;
-
-    container.innerHTML = '';
-    urlEl.textContent   = url;
-
-    /* Show warning if not deployed */
-    if (url.startsWith('file://')) {
-      container.innerHTML = `
-        <div class="qr-not-deployed">
-          <div style="font-size:2.6rem;margin-bottom:12px">⚠️</div>
-          <p><strong>Deploy first to get a QR code!</strong></p>
-          <p style="margin-top:8px;opacity:0.75">
-            The QR code needs a public HTTPS URL.<br>
-            Follow <strong>SETUP.md</strong> → Step 5: Firebase Hosting.
-          </p>
-        </div>`;
-    } else {
-      /* Generate real QR code */
-      try {
-        new QRCode(container, {
-          text:         url,
-          width:        220,
-          height:       220,
-          colorDark:    '#3a1528',
-          colorLight:   '#fdf9f4',
-          correctLevel: QRCode.CorrectLevel.H
-        });
-      } catch (e) {
-        container.innerHTML = '<p style="color:var(--rose-deep)">QR library not loaded. Check your internet connection.</p>';
-      }
-    }
-
-    modal.removeAttribute('hidden');
-    document.body.style.overflow = 'hidden';
-  };
-
-  window.closeQrModal = function () {
+  function closeQrModal() {
     document.getElementById('qr-modal').setAttribute('hidden', '');
     document.body.style.overflow = '';
-  };
+  }
 
   /* ════════════════════════════════════════
-     INIT
+     INIT ALL
   ════════════════════════════════════════ */
-  function init() {
+  document.addEventListener('DOMContentLoaded', () => {
     loadLikes();
     createPetals();
     initNav();
@@ -766,24 +687,8 @@
     initGallery();
     initLightbox();
     initMessages();
-    initQrModal();
+    initQr();
+    startDataSync();
+  });
 
-    if (firebaseReady) {
-      startFirebaseListeners();
-    } else {
-      /* Show unconfigured state */
-      galleryLoaded = true;
-      renderGallery();
-      renderMessages();
-
-      const banner = document.createElement('div');
-      banner.className = 'config-banner';
-      banner.innerHTML = `
-        ⚙️ <strong>Firebase not configured yet.</strong>
-        Open <code>firebase-config.js</code> and follow <code>SETUP.md</code> to go live.`;
-      document.body.appendChild(banner);
-    }
-  }
-
-  document.addEventListener('DOMContentLoaded', init);
 })();
