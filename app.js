@@ -231,10 +231,39 @@
           showToast(`⚠️ ${file.name} exceeds 100 MB`);
           return;
         }
+        if (file.type.startsWith('video/') && file.size > 30 * 1024 * 1024) {
+          showToast(`📹 Large video (${(file.size/1024/1024).toFixed(0)} MB) — may take a moment`);
+        }
         pendingFiles.push(file);
         renderThumb(file);
       });
       updateBtn();
+    }
+
+    /* ── Compress image via Canvas before upload ── */
+    function compressImage(file, maxPx = 1600, quality = 0.82) {
+      return new Promise(resolve => {
+        if (!file.type.startsWith('image/')) { resolve(file); return; }
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let { width, height } = img;
+          if (width <= maxPx && height <= maxPx) { resolve(file); return; }
+          const ratio = Math.min(maxPx / width, maxPx / height);
+          width  = Math.round(width  * ratio);
+          height = Math.round(height * ratio);
+          const canvas = document.createElement('canvas');
+          canvas.width  = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          canvas.toBlob(blob => {
+            resolve(new File([blob], file.name, { type: 'image/jpeg', lastModified: file.lastModified }));
+          }, 'image/jpeg', quality);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
     }
 
     function renderThumb(file) {
@@ -289,42 +318,53 @@
       showProgressBar(0);
 
       try {
-        let completed = 0;
+        /* ── Step 1: Compress all images first (fast, local) ── */
+        btnTxt.textContent = 'Compressing…';
+        btnTxt.classList.remove('hidden');
+        spinner.classList.add('hidden');
+        const processedFiles = await Promise.all(pendingFiles.map(f => compressImage(f)));
+        btnTxt.classList.add('hidden');
+        spinner.classList.remove('hidden');
 
-        for (const file of pendingFiles) {
-          const ext  = file.name.split('.').pop() || (file.type.startsWith('video/') ? 'mp4' : 'jpg');
-          const path = `wedding-media/${Date.now()}-${uid()}.${ext}`;
-          const ref  = storage.ref(path);
-          const task = ref.put(file);
+        /* ── Step 2: Upload all files in parallel ── */
+        const byteTotals   = processedFiles.map(f => f.size);
+        const totalBytes   = byteTotals.reduce((a, b) => a + b, 0);
+        const transferred  = new Array(processedFiles.length).fill(0);
 
-          /* Track per-file progress */
-          await new Promise((resolve, reject) => {
+        function onProgress(i, snap) {
+          transferred[i] = snap.bytesTransferred;
+          const pct = (transferred.reduce((a, b) => a + b, 0) / totalBytes) * 100;
+          showProgressBar(pct);
+        }
+
+        const results = await Promise.all(processedFiles.map((file, i) => {
+          const isVideo = file.type.startsWith('video/');
+          const ext     = isVideo ? (file.name.split('.').pop() || 'mp4') : 'jpg';
+          const path    = `wedding-media/${Date.now()}-${uid()}.${ext}`;
+          const ref     = storage.ref(path);
+          const task    = ref.put(file);
+
+          return new Promise((resolve, reject) => {
             task.on('state_changed',
-              snap => {
-                const filePct    = (snap.bytesTransferred / snap.totalBytes) * 100;
-                const overallPct = ((completed + filePct / 100) / pendingFiles.length) * 100;
-                showProgressBar(overallPct);
-              },
+              snap  => onProgress(i, snap),
               reject,
-              resolve
+              () => ref.getDownloadURL().then(url => resolve({ url, path, isVideo }))
             );
           });
+        }));
 
-          const downloadUrl = await ref.getDownloadURL();
-
-          await db.collection('media').add({
+        /* ── Step 3: Write all Firestore docs in parallel ── */
+        await Promise.all(results.map(({ url, path, isVideo }) =>
+          db.collection('media').add({
             name,
             caption,
-            type:        file.type.startsWith('video/') ? 'video' : 'image',
-            storageUrl:  downloadUrl,
+            type:        isVideo ? 'video' : 'image',
+            storageUrl:  url,
             storagePath: path,
             ts:          firebase.firestore.FieldValue.serverTimestamp(),
             likes:       0
-          });
-
-          completed++;
-          showProgressBar((completed / pendingFiles.length) * 100);
-        }
+          })
+        ));
 
         /* Reset form */
         pendingFiles.length = 0;
@@ -339,13 +379,14 @@
       } catch (err) {
         console.error('Upload error:', err);
         if (err.code === 'storage/unauthorized') {
-          showToast('❌ Storage permission denied — check Firebase rules in SETUP.md');
+          showToast('❌ Storage not set up yet — activate it in Firebase Console');
         } else {
           showToast('❌ Upload failed. Please try again.');
         }
         hideProgressBar();
       } finally {
         btn.disabled = false;
+        btnTxt.textContent = 'Post to Gallery ✨';
         btnTxt.classList.remove('hidden');
         spinner.classList.add('hidden');
         updateBtn();
