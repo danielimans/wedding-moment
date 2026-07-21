@@ -173,45 +173,95 @@
     </div>
   </section>
 
-  <!-- ── LOVE STORIES ── -->
+  <!-- ── STORIES (IG-style) ── -->
   <section class="section" id="story-section">
     <div class="container">
       <div class="section-header">
-        <h2 class="section-title">Share a Love Story</h2>
-        <p class="section-sub">Write a short memory and pair it with the perfect song</p>
+        <h2 class="section-title">Wedding Stories</h2>
+        <p class="section-sub">Snap a photo or record a short clip — just like Instagram Stories</p>
       </div>
 
-      <div class="story-form-card">
-        <div class="meta-row">
-          <label for="story-name">Your Name</label>
-          <input type="text" id="story-name" placeholder="Your name" maxlength="40" />
+      <div class="stories-bar" id="stories-bar">
+        <div class="story-bubble add-story" id="add-story-btn">
+          <div class="story-ring add-ring">
+            <div class="story-avatar-inner add-inner">&#43;</div>
+          </div>
+          <span class="story-bubble-label">Your Story</span>
         </div>
-        <div class="meta-row">
-          <label for="story-title">Story Title</label>
-          <input type="text" id="story-title" placeholder="e.g. How We Met" maxlength="60" />
-        </div>
-        <div class="meta-row">
-          <label for="story-text">Your Short Story</label>
-          <textarea id="story-text" placeholder="Tell your favorite memory of Liyana & Daniel..." maxlength="800"
-            rows="5"></textarea>
-          <span class="char-count" id="story-char-count">0 / 800</span>
-        </div>
-        <div class="meta-row">
-          <label for="story-song">Song for this Moment</label>
-          <input type="text" id="story-song" placeholder="Paste a YouTube or Spotify song link (optional)" />
-          <span class="field-hint">&#127925; This song will play alongside your story</span>
-        </div>
-        <button class="btn-primary" id="post-story-btn">Share Story &#128214;&#127925;</button>
-      </div>
-
-      <div class="stories-wall" id="stories-wall">
-        <div class="gallery-empty">
-          <div class="empty-icon">&#128214;</div>
-          <p>Be the first to share a love story!</p>
-        </div>
+        <!-- guest story bubbles injected here by app.js -->
       </div>
     </div>
   </section>
+
+  <!-- ── STORY CAPTURE MODAL ── -->
+  <div class="story-modal" id="story-capture-modal" hidden>
+    <div class="story-modal-backdrop" id="story-capture-backdrop"></div>
+    <div class="story-modal-box">
+      <button class="story-modal-close" id="story-capture-close">&#10005;</button>
+
+      <div class="story-capture-stage" id="story-capture-stage">
+        <video id="story-camera-preview" autoplay playsinline muted></video>
+        <canvas id="story-capture-canvas" hidden></canvas>
+        <img id="story-photo-preview" hidden />
+        <video id="story-video-preview" hidden playsinline controls loop></video>
+        <div class="story-rec-timer" id="story-rec-timer" hidden>&#9679; 00:00</div>
+        <div class="story-cam-error" id="story-cam-error" hidden>
+          <p>&#128247; Camera access is needed to capture a story.</p>
+          <p class="story-cam-error-sub">Please allow camera permissions, or upload a photo/video instead.</p>
+          <label class="btn-secondary story-upload-fallback-btn">
+            Upload instead
+            <input type="file" id="story-file-fallback" accept="image/*,video/*" hidden />
+          </label>
+        </div>
+      </div>
+
+      <div class="story-mode-toggle" id="story-mode-toggle">
+        <button class="story-mode-btn active" data-mode="photo" type="button">Photo</button>
+        <button class="story-mode-btn" data-mode="video" type="button">Video</button>
+      </div>
+
+      <div class="story-capture-controls" id="story-capture-controls">
+        <button class="story-flip-btn" id="story-flip-cam-btn" title="Flip camera" type="button">&#128260;</button>
+        <button class="story-shutter-btn" id="story-shutter-btn" title="Capture" type="button"></button>
+        <span class="story-shutter-spacer"></span>
+      </div>
+
+      <div class="story-review-controls" id="story-review-controls" hidden>
+        <div class="meta-row">
+          <label for="story-author-name">Your Name</label>
+          <input type="text" id="story-author-name" placeholder="Your name" maxlength="40" />
+        </div>
+        <div class="meta-row">
+          <label for="story-caption-input">Caption (optional)</label>
+          <input type="text" id="story-caption-input" placeholder="Add a caption..." maxlength="80" />
+        </div>
+        <div class="story-review-btns">
+          <button class="btn-secondary" id="story-retake-btn" type="button">&#8635; Retake</button>
+          <button class="btn-primary" id="story-post-btn" type="button">Post Story &#10024;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STORY VIEWER ── -->
+  <div class="story-viewer" id="story-viewer" hidden>
+    <div class="story-viewer-backdrop" id="story-viewer-backdrop"></div>
+    <div class="story-viewer-box">
+      <div class="story-progress-row" id="story-progress-row"></div>
+      <div class="story-viewer-header">
+        <div class="story-viewer-avatar" id="story-viewer-avatar"></div>
+        <div class="story-viewer-meta">
+          <span class="story-viewer-name" id="story-viewer-name"></span>
+          <span class="story-viewer-time" id="story-viewer-time"></span>
+        </div>
+        <button class="story-viewer-close" id="story-viewer-close" type="button">&#10005;</button>
+      </div>
+      <div class="story-viewer-media" id="story-viewer-media"></div>
+      <div class="story-viewer-caption" id="story-viewer-caption"></div>
+      <button class="story-nav-zone prev" id="story-nav-prev" aria-label="Previous story"></button>
+      <button class="story-nav-zone next" id="story-nav-next" aria-label="Next story"></button>
+    </div>
+  </div>
 
   <!-- ── FOOTER ── -->
   <footer class="footer">

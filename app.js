@@ -715,9 +715,12 @@
   }
 
   /* ════════════════════════════════════════
-     LOVE STORIES + SONG
+     STORIES (IG-style camera capture + viewer)
   ════════════════════════════════════════ */
   const STORIES_LOCAL_KEY = 'weddingStoriesLocal';
+  const STORY_EXPIRY_MS = 24 * 60 * 60 * 1000; // stories disappear after 24h, like IG
+  const STORY_MAX_RECORD_MS = 15000;             // max clip length
+  const STORY_PHOTO_DURATION_MS = 5000;          // how long a photo stays on screen
 
   function loadLocalStories() {
     try { return JSON.parse(localStorage.getItem(STORIES_LOCAL_KEY)) || []; }
@@ -725,40 +728,6 @@
   }
   function saveLocalStories(list) {
     try { localStorage.setItem(STORIES_LOCAL_KEY, JSON.stringify(list)); } catch { }
-  }
-
-  // Parse a pasted song link into an embeddable player, or a plain fallback
-  function parseSongLink(url) {
-    if (!url) return null;
-    const trimmed = url.trim();
-
-    const yt = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/i);
-    if (yt) {
-      return { type: 'youtube', embedUrl: `https://www.youtube.com/embed/${yt[1]}` };
-    }
-
-    const spotify = trimmed.match(/open\.spotify\.com\/(track|episode|album)\/([\w]+)/i);
-    if (spotify) {
-      return { type: 'spotify', embedUrl: `https://open.spotify.com/embed/${spotify[1]}/${spotify[2]}` };
-    }
-
-    // Not a recognized embeddable link — keep as plain text reference
-    return { type: 'plain', raw: trimmed };
-  }
-
-  function songEmbedHtml(song) {
-    if (!song) return '';
-    if (song.type === 'youtube') {
-      return `<div class="story-song-embed">
-        <iframe src="${escHtml(song.embedUrl)}" height="200" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe>
-      </div>`;
-    }
-    if (song.type === 'spotify') {
-      return `<div class="story-song-embed">
-        <iframe src="${escHtml(song.embedUrl)}" height="152" allow="autoplay; clipboard-write; encrypted-media" loading="lazy"></iframe>
-      </div>`;
-    }
-    return `<div class="story-song-plain">&#127925; ${escHtml(song.raw)}</div>`;
   }
 
   async function fetchStories() {
@@ -773,11 +742,14 @@
     const local = loadLocalStories();
     const byId = new Map();
     [...remote, ...local].forEach(s => byId.set(s.id, s));
-    storiesList = [...byId.values()].sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    renderStories();
+    const now = Date.now();
+    storiesList = [...byId.values()]
+      .filter(s => now - (s.ts || 0) < STORY_EXPIRY_MS)
+      .sort((a, b) => (a.ts || 0) - (b.ts || 0)); // ascending, oldest first per author
+    renderStoriesBar();
   }
 
-  async function postStory(story) {
+  async function postStoryRecord(story) {
     try {
       const res = await fetch('/api/stories', {
         method: 'POST',
@@ -793,72 +765,409 @@
     }
   }
 
-  function initStories() {
-    const textarea = document.getElementById('story-text');
-    const charCount = document.getElementById('story-char-count');
-    const postBtn = document.getElementById('post-story-btn');
+  /* ── Stories bar (bubbles) ── */
+  function renderStoriesBar() {
+    const bar = document.getElementById('stories-bar');
+    if (!bar) return;
+    bar.querySelectorAll('.story-bubble:not(.add-story)').forEach(el => el.remove());
 
-    textarea.addEventListener('input', () => {
-      charCount.textContent = textarea.value.length + ' / 800';
+    // Group by author name, most recent story first per author, bubble shows latest thumb
+    const byAuthor = new Map();
+    storiesList.forEach(s => {
+      const key = s.name || 'Guest';
+      if (!byAuthor.has(key)) byAuthor.set(key, []);
+      byAuthor.get(key).push(s);
     });
 
-    postBtn.addEventListener('click', async () => {
-      const name = document.getElementById('story-name').value.trim() || 'Anonymous Guest';
-      const title = document.getElementById('story-title').value.trim() || 'A Love Story';
-      const text = textarea.value.trim();
-      const songUrl = document.getElementById('story-song').value.trim();
+    [...byAuthor.entries()]
+      .sort((a, b) => {
+        const aLatest = a[1][a[1].length - 1].ts;
+        const bLatest = b[1][b[1].length - 1].ts;
+        return bLatest - aLatest;
+      })
+      .forEach(([author, items]) => {
+        const latest = items[items.length - 1];
+        const bubble = document.createElement('div');
+        bubble.className = 'story-bubble';
+        const thumbBg = latest.type === 'image' ? `background-image:url(${latest.mediaData})` : '';
+        bubble.innerHTML = `
+          <div class="story-ring">
+            <div class="story-avatar-inner" style="${thumbBg}">${latest.type === 'video' ? '&#9658;' : (thumbBg ? '' : initials(author))}</div>
+          </div>
+          <span class="story-bubble-label">${escHtml(author)}</span>`;
+        bubble.addEventListener('click', () => openStoryViewer(items, 0));
+        bar.appendChild(bubble);
+      });
+  }
 
-      if (!text) { showToast('Please write your short story 📖'); return; }
+  /* ── Capture modal state ── */
+  const storyCapture = {
+    mode: 'photo',
+    facingMode: 'user',
+    stream: null,
+    recorder: null,
+    recordedChunks: [],
+    recordTimer: null,
+    recordStart: 0,
+    captured: null // { type, dataUrl }
+  };
+
+  function initStories() {
+    const addBtn = document.getElementById('add-story-btn');
+    const modal = document.getElementById('story-capture-modal');
+    const closeBtn = document.getElementById('story-capture-close');
+    const backdrop = document.getElementById('story-capture-backdrop');
+    const camPreview = document.getElementById('story-camera-preview');
+    const photoPrev = document.getElementById('story-photo-preview');
+    const videoPrev = document.getElementById('story-video-preview');
+    const recTimerEl = document.getElementById('story-rec-timer');
+    const camErrorEl = document.getElementById('story-cam-error');
+    const fallbackIn = document.getElementById('story-file-fallback');
+    const modeToggle = document.getElementById('story-mode-toggle');
+    const shutterBtn = document.getElementById('story-shutter-btn');
+    const flipBtn = document.getElementById('story-flip-cam-btn');
+    const captureCtrl = document.getElementById('story-capture-controls');
+    const reviewCtrl = document.getElementById('story-review-controls');
+    const retakeBtn = document.getElementById('story-retake-btn');
+    const postBtn = document.getElementById('story-post-btn');
+
+    if (!addBtn || !modal) return;
+
+    addBtn.addEventListener('click', openCaptureModal);
+    closeBtn.addEventListener('click', closeCaptureModal);
+    backdrop.addEventListener('click', closeCaptureModal);
+
+    modeToggle.querySelectorAll('.story-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('active')) return;
+        modeToggle.querySelectorAll('.story-mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        storyCapture.mode = btn.dataset.mode;
+        startCameraStream();
+      });
+    });
+
+    flipBtn.addEventListener('click', () => {
+      storyCapture.facingMode = storyCapture.facingMode === 'user' ? 'environment' : 'user';
+      startCameraStream();
+    });
+
+    // Photo: single click. Video: press-and-hold.
+    shutterBtn.addEventListener('mousedown', onShutterDown);
+    shutterBtn.addEventListener('touchstart', e => { e.preventDefault(); onShutterDown(); }, { passive: false });
+    shutterBtn.addEventListener('mouseup', onShutterUp);
+    shutterBtn.addEventListener('mouseleave', onShutterUp);
+    shutterBtn.addEventListener('touchend', e => { e.preventDefault(); onShutterUp(); });
+    shutterBtn.addEventListener('click', () => {
+      if (storyCapture.mode === 'photo') capturePhoto();
+    });
+
+    retakeBtn.addEventListener('click', resetToCamera);
+
+    postBtn.addEventListener('click', async () => {
+      if (!storyCapture.captured) return;
+      const name = document.getElementById('story-author-name').value.trim() || 'Anonymous Guest';
+      const caption = document.getElementById('story-caption-input').value.trim();
 
       postBtn.disabled = true;
-      postBtn.textContent = 'Sharing...';
+      postBtn.textContent = 'Posting...';
 
       const story = {
         id: uid(),
         name,
-        title,
-        text,
-        song: songUrl ? parseSongLink(songUrl) : null,
+        caption,
+        type: storyCapture.captured.type,
+        mediaData: storyCapture.captured.dataUrl,
         ts: Date.now()
       };
 
       try {
-        await postStory(story);
-        document.getElementById('story-name').value = '';
-        document.getElementById('story-title').value = '';
-        document.getElementById('story-song').value = '';
-        textarea.value = '';
-        charCount.textContent = '0 / 800';
-        showToast('📖🎵 Your love story is live!');
+        await postStoryRecord(story);
+        showToast('✨ Your story is live for 24 hours!');
+        closeCaptureModal();
         await fetchStories();
       } catch (err) {
-        console.error('Story error:', err);
-        showToast('❌ Could not share your story. Please try again.');
+        console.error('Story post error:', err);
+        showToast('❌ Could not post your story. Please try again.');
       } finally {
         postBtn.disabled = false;
-        postBtn.innerHTML = 'Share Story &#128214;&#127925;';
+        postBtn.innerHTML = 'Post Story &#10024;';
       }
+    });
+
+    fallbackIn.addEventListener('change', () => {
+      const file = fallbackIn.files[0];
+      if (!file) return;
+      const isVideo = file.type.startsWith('video/');
+      const reader = new FileReader();
+      reader.onload = () => {
+        storyCapture.captured = { type: isVideo ? 'video' : 'image', dataUrl: reader.result };
+        showReviewFromCaptured();
+      };
+      reader.readAsDataURL(file);
+      fallbackIn.value = '';
+    });
+
+    function onShutterDown() {
+      if (storyCapture.mode !== 'video') return;
+      startVideoRecording();
+    }
+    function onShutterUp() {
+      if (storyCapture.mode !== 'video') return;
+      stopVideoRecording();
+    }
+
+    async function startCameraStream() {
+      stopCameraStream();
+      camErrorEl.hidden = true;
+      camPreview.hidden = false;
+      try {
+        const constraints = {
+          video: { facingMode: storyCapture.facingMode },
+          audio: storyCapture.mode === 'video'
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        storyCapture.stream = stream;
+        camPreview.srcObject = stream;
+      } catch (err) {
+        console.error('Camera error:', err);
+        camPreview.hidden = true;
+        camErrorEl.hidden = false;
+      }
+    }
+
+    function stopCameraStream() {
+      if (storyCapture.stream) {
+        storyCapture.stream.getTracks().forEach(t => t.stop());
+        storyCapture.stream = null;
+      }
+    }
+
+    function capturePhoto() {
+      if (!storyCapture.stream) return;
+      const canvas = document.getElementById('story-capture-canvas');
+      const w = camPreview.videoWidth, h = camPreview.videoHeight;
+      if (!w || !h) return;
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      // Mirror to match the preview when using the front camera
+      if (storyCapture.facingMode === 'user') {
+        ctx.translate(w, 0); ctx.scale(-1, 1);
+      }
+      ctx.drawImage(camPreview, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      storyCapture.captured = { type: 'image', dataUrl };
+      showReviewFromCaptured();
+    }
+
+    function startVideoRecording() {
+      if (!storyCapture.stream) return;
+      storyCapture.recordedChunks = [];
+      let options = { mimeType: 'video/webm;codecs=vp9,opus' };
+      try { storyCapture.recorder = new MediaRecorder(storyCapture.stream, options); }
+      catch { storyCapture.recorder = new MediaRecorder(storyCapture.stream); }
+
+      storyCapture.recorder.ondataavailable = e => {
+        if (e.data && e.data.size > 0) storyCapture.recordedChunks.push(e.data);
+      };
+      storyCapture.recorder.onstop = () => {
+        const blob = new Blob(storyCapture.recordedChunks, { type: 'video/webm' });
+        const reader = new FileReader();
+        reader.onload = () => {
+          storyCapture.captured = { type: 'video', dataUrl: reader.result };
+          showReviewFromCaptured();
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      storyCapture.recorder.start();
+      shutterBtn.classList.add('recording');
+      storyCapture.recordStart = Date.now();
+      recTimerEl.hidden = false;
+      updateRecTimer();
+      storyCapture.recordTimer = setInterval(updateRecTimer, 250);
+    }
+
+    function updateRecTimer() {
+      const elapsed = Date.now() - storyCapture.recordStart;
+      const secs = Math.min(99, Math.floor(elapsed / 1000));
+      recTimerEl.textContent = `● 00:${String(secs).padStart(2, '0')}`;
+      if (elapsed >= STORY_MAX_RECORD_MS) stopVideoRecording();
+    }
+
+    function stopVideoRecording() {
+      clearInterval(storyCapture.recordTimer);
+      recTimerEl.hidden = true;
+      shutterBtn.classList.remove('recording');
+      if (storyCapture.recorder && storyCapture.recorder.state !== 'inactive') {
+        storyCapture.recorder.stop();
+      }
+    }
+
+    function showReviewFromCaptured() {
+      stopCameraStream();
+      camPreview.hidden = true;
+      modeToggle.hidden = true;
+      captureCtrl.hidden = true;
+      photoPrev.hidden = true;
+      videoPrev.hidden = true;
+
+      if (storyCapture.captured.type === 'image') {
+        photoPrev.src = storyCapture.captured.dataUrl;
+        photoPrev.hidden = false;
+      } else {
+        videoPrev.src = storyCapture.captured.dataUrl;
+        videoPrev.hidden = false;
+        videoPrev.play().catch(() => { });
+      }
+      reviewCtrl.hidden = false;
+    }
+
+    function resetToCamera() {
+      storyCapture.captured = null;
+      photoPrev.hidden = true;
+      videoPrev.hidden = true;
+      videoPrev.pause();
+      reviewCtrl.hidden = true;
+      modeToggle.hidden = false;
+      captureCtrl.hidden = false;
+      document.getElementById('story-author-name').value = '';
+      document.getElementById('story-caption-input').value = '';
+      startCameraStream();
+    }
+
+    function openCaptureModal() {
+      modal.removeAttribute('hidden');
+      document.body.style.overflow = 'hidden';
+      resetToCamera();
+    }
+
+    window._closeCaptureModal = function closeCaptureModal() {
+      stopCameraStream();
+      clearInterval(storyCapture.recordTimer);
+      modal.setAttribute('hidden', '');
+      document.body.style.overflow = '';
+    };
+  }
+
+  function closeCaptureModal() {
+    if (window._closeCaptureModal) window._closeCaptureModal();
+  }
+
+  /* ── Story viewer (full-screen playback) ── */
+  const storyViewerState = { items: [], index: 0, timer: null, videoEl: null };
+
+  function initStoryViewer() {
+    document.getElementById('story-viewer-close').addEventListener('click', closeStoryViewer);
+    document.getElementById('story-viewer-backdrop').addEventListener('click', closeStoryViewer);
+    document.getElementById('story-nav-prev').addEventListener('click', () => advanceStory(-1));
+    document.getElementById('story-nav-next').addEventListener('click', () => advanceStory(1));
+    document.addEventListener('keydown', e => {
+      if (document.getElementById('story-viewer').hidden) return;
+      if (e.key === 'Escape') closeStoryViewer();
+      if (e.key === 'ArrowLeft') advanceStory(-1);
+      if (e.key === 'ArrowRight') advanceStory(1);
     });
   }
 
-  function renderStories() {
-    const wall = document.getElementById('stories-wall');
-    if (!wall) return;
-    wall.innerHTML = '';
-    if (storiesList.length === 0) {
-      wall.innerHTML = '<div class="gallery-empty"><div class="empty-icon">📖</div><p>Be the first to share a love story!</p></div>';
-      return;
-    }
-    storiesList.forEach(story => {
-      const card = document.createElement('div');
-      card.className = 'story-card';
-      card.innerHTML = `
-        <div class="story-title">${escHtml(story.title)}</div>
-        <div class="story-byline">by ${escHtml(story.name)} &middot; ${fmtDate(story.ts)}</div>
-        <div class="story-body">${escHtml(story.text)}</div>
-        ${songEmbedHtml(story.song)}`;
-      wall.appendChild(card);
+  function openStoryViewer(items, startIndex) {
+    storyViewerState.items = items;
+    storyViewerState.index = startIndex || 0;
+    const viewer = document.getElementById('story-viewer');
+    viewer.removeAttribute('hidden');
+    document.body.style.overflow = 'hidden';
+    buildProgressSegments();
+    playCurrentStory();
+  }
+
+  function closeStoryViewer() {
+    clearStoryTimer();
+    if (storyViewerState.videoEl) storyViewerState.videoEl.pause();
+    document.getElementById('story-viewer').setAttribute('hidden', '');
+    document.body.style.overflow = '';
+  }
+
+  function buildProgressSegments() {
+    const row = document.getElementById('story-progress-row');
+    row.innerHTML = '';
+    storyViewerState.items.forEach(() => {
+      const seg = document.createElement('div');
+      seg.className = 'story-progress-seg';
+      seg.innerHTML = '<div class="story-progress-fill"></div>';
+      row.appendChild(seg);
     });
+  }
+
+  function clearStoryTimer() {
+    if (storyViewerState.timer) {
+      clearTimeout(storyViewerState.timer);
+      storyViewerState.timer = null;
+    }
+  }
+
+  function playCurrentStory() {
+    clearStoryTimer();
+    const { items, index } = storyViewerState;
+    const item = items[index];
+    if (!item) { closeStoryViewer(); return; }
+
+    // Reset progress segments: filled before current, empty after
+    const segs = document.querySelectorAll('#story-progress-row .story-progress-fill');
+    segs.forEach((fill, i) => {
+      fill.style.transition = 'none';
+      fill.style.width = i < index ? '100%' : '0%';
+    });
+
+    document.getElementById('story-viewer-name').textContent = item.name || 'Guest';
+    document.getElementById('story-viewer-time').textContent = fmtDate(item.ts);
+    const avatarEl = document.getElementById('story-viewer-avatar');
+    avatarEl.textContent = item.type === 'image' ? '' : initials(item.name);
+    avatarEl.style.backgroundImage = item.type === 'image' ? `url(${item.mediaData})` : '';
+    document.getElementById('story-viewer-caption').textContent = item.caption || '';
+
+    const mediaHost = document.getElementById('story-viewer-media');
+    mediaHost.innerHTML = '';
+    storyViewerState.videoEl = null;
+
+    if (item.type === 'video') {
+      const vid = document.createElement('video');
+      vid.src = item.mediaData;
+      vid.autoplay = true;
+      vid.playsInline = true;
+      mediaHost.appendChild(vid);
+      storyViewerState.videoEl = vid;
+
+      vid.addEventListener('loadedmetadata', () => animateSegment(index, (vid.duration || 8) * 1000));
+      vid.addEventListener('ended', () => advanceStory(1));
+    } else {
+      const img = document.createElement('img');
+      img.src = item.mediaData;
+      mediaHost.appendChild(img);
+      animateSegment(index, STORY_PHOTO_DURATION_MS);
+      storyViewerState.timer = setTimeout(() => advanceStory(1), STORY_PHOTO_DURATION_MS);
+    }
+  }
+
+  function animateSegment(index, durationMs) {
+    const segs = document.querySelectorAll('#story-progress-row .story-progress-fill');
+    const fill = segs[index];
+    if (!fill) return;
+    fill.style.transition = 'none';
+    fill.style.width = '0%';
+    // Force reflow so the transition below actually animates
+    void fill.offsetWidth;
+    fill.style.transition = `width ${durationMs}ms linear`;
+    fill.style.width = '100%';
+  }
+
+  function advanceStory(dir) {
+    clearStoryTimer();
+    if (storyViewerState.videoEl) storyViewerState.videoEl.pause();
+    const newIndex = storyViewerState.index + dir;
+    if (newIndex < 0) { storyViewerState.index = 0; playCurrentStory(); return; }
+    if (newIndex >= storyViewerState.items.length) { closeStoryViewer(); return; }
+    storyViewerState.index = newIndex;
+    playCurrentStory();
   }
 
   /* ════════════════════════════════════════
@@ -915,6 +1224,7 @@
     initLightbox();
     initMessages();
     initStories();
+    initStoryViewer();
     initQr();
     startDataSync();
     fetchStories();
