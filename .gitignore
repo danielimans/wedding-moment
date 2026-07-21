@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Firebase debug
+firebase-debug.log
+firebase-debug.*.log
+.firebase/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+*.swp
+*.swo
+
+# Environment (never commit secrets)
+.env
+.env.local
+.env.*.local

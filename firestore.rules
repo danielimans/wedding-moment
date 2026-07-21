@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Media (photos & videos) ─────────────────────────────
+    // Anyone can read; anyone can write (wedding guests sharing memories)
+    match /media/{docId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['name', 'type', 'url', 'uploadedAt'])
+                    && request.resource.data.name is string
+                    && request.resource.data.url is string;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['likes', 'likedBy']);
+      allow delete: if false;
+    }
+
+    // ── Messages / Wishes ───────────────────────────────────
+    match /messages/{docId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['name', 'message', 'createdAt'])
+                    && request.resource.data.name is string
+                    && request.resource.data.message is string
+                    && request.resource.data.message.size() <= 1000;
+      allow update, delete: if false;
+    }
+  }
+}

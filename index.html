@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liyana &amp; Daniel Iman – Our Wedding Day 💍</title>
+  <meta name="description"
+    content="Celebrate the wedding of Liyana & Daniel Iman. Share photos, videos, and heartfelt messages with the happy couple and all their guests." />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+  <!-- Floating Petals -->
+  <div class="petals-container" id="petals"></div>
+
+  <!-- ── HERO ── -->
+  <section class="hero" id="hero">
+    <div class="hero-overlay"></div>
+    <div class="hero-content">
+      <p class="hero-eyebrow">We said</p>
+      <h1 class="hero-names">Liyana <span class="amp">&amp;</span> Daniel Iman</h1>
+      <p class="hero-tagline">I Do</p>
+      <div class="hero-date">
+        <span>July 20, 2026</span>
+        <span class="dot">·</span>
+        <span>Johor Bahru, Malaysia</span>
+      </div>
+      <div class="hero-divider">
+        <span class="line"></span>
+        <span class="heart-icon">&#9825;</span>
+        <span class="line"></span>
+      </div>
+      <p class="hero-invite">Share your love, memories &amp; wishes with us</p>
+      <div class="hero-btns">
+        <button class="btn-primary" onclick="scrollToSection('upload-section')">&#128247; Share a Moment</button>
+        <button class="btn-secondary" onclick="scrollToSection('gallery-section')">View Gallery</button>
+        <button class="btn-qr" onclick="openQrModal()">&#128241; QR Code</button>
+      </div>
+    </div>
+    <div class="scroll-indicator" onclick="scrollToSection('upload-section')">
+      <span></span>
+    </div>
+  </section>
+
+  <!-- ── QUOTE ── -->
+  <section class="quote-section">
+    <div class="container">
+      <blockquote>
+        "Two souls, one heart — thank you for being part of our forever."
+      </blockquote>
+    </div>
+  </section>
+
+  <!-- ── UPLOAD ── -->
+  <section class="section" id="upload-section">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="section-title">Share Your Memories</h2>
+        <p class="section-sub">Upload photos or videos from our special day</p>
+      </div>
+
+      <div class="upload-card" id="upload-card">
+        <div class="upload-zone" id="upload-zone">
+          <div class="upload-icon">&#128247;</div>
+          <p class="upload-text">Drag &amp; drop photos or videos here</p>
+          <p class="upload-hint">or click to browse · max 100 MB each</p>
+          <input type="file" id="file-input" multiple accept="image/*,video/*" hidden />
+        </div>
+
+        <!-- Upload progress bar -->
+        <div class="upload-progress-wrap" id="upload-progress" style="display:none">
+          <div class="upload-progress-bar">
+            <div class="upload-progress-fill" id="upload-progress-fill"></div>
+          </div>
+          <span class="upload-progress-label" id="upload-progress-label">0%</span>
+        </div>
+
+        <div class="upload-meta" id="upload-meta">
+          <div class="meta-row">
+            <label for="guest-name">Your Name</label>
+            <input type="text" id="guest-name" placeholder="e.g. Aunt Maria" maxlength="40" />
+          </div>
+          <div class="meta-row">
+            <label for="upload-caption">Caption (optional)</label>
+            <input type="text" id="upload-caption" placeholder="A sweet little note..." maxlength="120" />
+          </div>
+          <div class="preview-strip" id="preview-strip"></div>
+          <button class="btn-upload" id="upload-btn" disabled>
+            <span id="upload-btn-text">Post to Gallery ✨</span>
+            <span id="upload-spinner" class="spinner hidden"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── GALLERY ── -->
+  <section class="section gallery-bg" id="gallery-section">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="section-title">Our Memory Gallery</h2>
+        <p class="section-sub">Every picture tells a story — add yours</p>
+      </div>
+
+      <div class="gallery-controls">
+        <div class="filter-tabs">
+          <button class="filter-tab active" data-filter="all">All</button>
+          <button class="filter-tab" data-filter="image">Photos</button>
+          <button class="filter-tab" data-filter="video">Videos</button>
+        </div>
+        <div class="gallery-right-controls">
+          <div class="live-badge" id="live-badge">&#128994; Live · 0 memories</div>
+          <div class="gallery-stats" id="gallery-stats"></div>
+        </div>
+      </div>
+
+      <div class="gallery-grid" id="gallery-grid">
+        <!-- Skeleton loading cards -->
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card skeleton-tall"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card skeleton-tall"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── MESSAGES ── -->
+  <section class="section" id="messages-section">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="section-title">Wishes for the Couple</h2>
+        <p class="section-sub">Leave a heartfelt message for Liyana &amp; Daniel Iman</p>
+      </div>
+
+      <div class="message-form-card">
+        <div class="meta-row">
+          <label for="msg-name">Your Name</label>
+          <input type="text" id="msg-name" placeholder="Your name" maxlength="40" />
+        </div>
+        <div class="meta-row">
+          <label for="msg-relation">Relation to Couple</label>
+          <select id="msg-relation">
+            <option value="">— Choose —</option>
+            <option value="Friend of Bride">Friend of Bride</option>
+            <option value="Friend of Groom">Friend of Groom</option>
+            <option value="Family of Bride">Family of Bride</option>
+            <option value="Family of Groom">Family of Groom</option>
+            <option value="Colleague">Colleague</option>
+            <option value="Guest">Guest</option>
+          </select>
+        </div>
+        <div class="meta-row">
+          <label for="msg-text">Your Message</label>
+          <textarea id="msg-text" placeholder="Write your heartfelt wishes here..." maxlength="500" rows="4"></textarea>
+          <span class="char-count" id="char-count">0 / 500</span>
+        </div>
+        <button class="btn-primary" id="post-msg-btn">Send Wishes &#128140;</button>
+      </div>
+
+      <div class="messages-wall" id="messages-wall">
+        <div class="gallery-empty">
+          <div class="empty-icon">&#128140;</div>
+          <p>Be the first to send your wishes!</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FOOTER ── -->
+  <footer class="footer">
+    <div class="container">
+      <p class="footer-names">Liyana &amp; Daniel Iman</p>
+      <p class="footer-date">July 20, 2026 &middot; Forever</p>
+      <div class="footer-qr-hint" onclick="openQrModal()">
+        <span>&#128241;</span> Share this page — tap to show QR code
+      </div>
+      <p class="footer-note">Made with &#9829; for our special day</p>
+    </div>
+  </footer>
+
+  <!-- ── LIGHTBOX ── -->
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lightbox-backdrop" id="lb-backdrop"></div>
+    <button class="lightbox-close" id="lb-close">&#10005;</button>
+    <button class="lightbox-nav prev" id="lb-prev">&#8249;</button>
+    <button class="lightbox-nav next" id="lb-next">&#8250;</button>
+    <div class="lightbox-content" id="lb-content"></div>
+    <div class="lightbox-info" id="lb-info"></div>
+    <a class="lightbox-download" id="lb-download" target="_blank" rel="noopener">&#8681; Download</a>
+  </div>
+
+  <!-- ── QR CODE MODAL ── -->
+  <div class="qr-modal" id="qr-modal" hidden>
+    <div class="qr-backdrop" id="qr-backdrop"></div>
+    <div class="qr-box" id="qr-print-area">
+      <button class="qr-close" id="qr-close">&#10005;</button>
+      <div class="qr-header">
+        <p class="qr-eyebrow">Scan to join</p>
+        <h3 class="qr-title">Liyana &amp; Daniel Iman</h3>
+        <p class="qr-sub">Share your photos &amp; wishes</p>
+      </div>
+      <div class="qr-code-wrap" id="qr-code-container"></div>
+      <p class="qr-url" id="qr-url"></p>
+      <div class="qr-actions">
+        <button class="btn-primary" onclick="window.print()">&#128438; Print QR</button>
+        <button class="btn-secondary-dark" id="copy-url-btn">&#128203; Copy Link</button>
+      </div>
+      <p class="qr-note">&#127800; Place this at reception tables &amp; entrance</p>
+    </div>
+  </div>
+
+  <!-- ── TOAST ── -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ── FIREBASE SDKs (compat, no build step needed) ── -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+
+  <!-- ── QR Code library ── -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+  <!-- ── App config & logic ── -->
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
