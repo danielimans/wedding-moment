@@ -16,6 +16,7 @@
   let filteredItems = [];
   let likedItems = {};       // { mediaId: true } — session-based
   let galleryLoaded = false;
+  let currentUploadMode = 'gallery'; // 'gallery' or 'story'
 
   /* ── Session ID (per browser tab) ── */
   const SESSION_KEY = 'weddingSession';
@@ -57,6 +58,32 @@
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   window.scrollToSection = scrollToSection;
+
+  function setUploadMode(mode) {
+    currentUploadMode = mode;
+    const tabGallery = document.getElementById('tab-gallery');
+    const tabStory = document.getElementById('tab-story');
+    const uploadBtnText = document.getElementById('upload-btn-text');
+
+    if (tabGallery && tabStory) {
+      if (mode === 'gallery') {
+        tabGallery.classList.add('active');
+        tabStory.classList.remove('active');
+        if (uploadBtnText) uploadBtnText.textContent = 'Post to Gallery 🖼️';
+      } else {
+        tabGallery.classList.remove('active');
+        tabStory.classList.add('active');
+        if (uploadBtnText) uploadBtnText.textContent = 'Post to Stories ✨';
+      }
+    }
+  }
+  window.setUploadMode = setUploadMode;
+
+  function selectUploadMode(mode) {
+    setUploadMode(mode);
+    scrollToSection('upload-section');
+  }
+  window.selectUploadMode = selectUploadMode;
 
   /* ── Likes (sessionStorage) ── */
   function loadLikes() {
@@ -208,6 +235,13 @@
       fileIn.value = '';
     });
 
+    const tabGallery = document.getElementById('tab-gallery');
+    const tabStory = document.getElementById('tab-story');
+    if (tabGallery && tabStory) {
+      tabGallery.addEventListener('click', () => setUploadMode('gallery'));
+      tabStory.addEventListener('click', () => setUploadMode('story'));
+    }
+
     function addFiles(files) {
       files.forEach(file => {
         if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) return;
@@ -313,11 +347,8 @@
         let completed = 0;
         const totalFiles = processedFiles.length;
 
-        const postToGallery = document.getElementById('post-to-gallery').checked;
-        const postToStories = document.getElementById('post-to-stories').checked;
-        
-        const sendToGallery = postToGallery || !postToStories;
-        const sendToStories = postToStories;
+        const sendToGallery = currentUploadMode === 'gallery';
+        const sendToStories = currentUploadMode === 'story';
 
         const uploadQueue = [];
         for (let i = 0; i < totalFiles; i++) {
@@ -381,7 +412,7 @@
         document.getElementById('guest-name').value = '';
         document.getElementById('upload-caption').value = '';
 
-        showToast('✨ Your memory is live for everyone to see!');
+        showToast(sendToStories ? '✨ Your story is live!' : '🖼️ Your memory is live on the gallery!');
         hideProgressBar();
         await fetchMedia();
         setTimeout(() => scrollToSection('gallery-section'), 500);
@@ -392,7 +423,9 @@
         hideProgressBar();
       } finally {
         btn.disabled = false;
-        btnTxt.textContent = 'Post to Gallery ✨';
+        if (btnTxt) {
+          btnTxt.textContent = currentUploadMode === 'gallery' ? 'Post to Gallery 🖼️' : 'Post to Stories ✨';
+        }
         btnTxt.classList.remove('hidden');
         spinner.classList.add('hidden');
         updateBtn();
@@ -1077,11 +1110,24 @@
     groupedStories = {};
     const stories = mediaItems.filter(m => m.isStory);
     
-    if (stories.length === 0) {
-      document.getElementById('stories-row-container').style.display = 'none';
-      return;
-    }
+    // Always show stories row container so guests see the option to post stories
     document.getElementById('stories-row-container').style.display = 'block';
+
+    // Prepend the "Add Story" bubble at the beginning of the row
+    const addBubble = document.createElement('div');
+    addBubble.className = 'story-bubble add-story-bubble';
+    addBubble.innerHTML = `
+      <div class="story-avatar-wrap" style="background: linear-gradient(135deg, var(--rose-light), var(--rose));">
+        <div class="story-avatar">
+          <span style="font-size: 2.2rem; font-weight: 300; line-height: 1; color: var(--rose-deep); margin-top: -4px;">+</span>
+        </div>
+      </div>
+      <div class="story-username">Add Story</div>
+    `;
+    addBubble.addEventListener('click', () => {
+      selectUploadMode('story');
+    });
+    scrollContainer.appendChild(addBubble);
 
     stories.forEach(item => {
       const name = item.name || 'Anonymous Guest';

@@ -2195,4 +2195,80 @@ body {
     opacity: 0;
   }
 }
+
+/* ── HERO STORY BUTTON ── */
+.btn-story-hero {
+  background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+  color: var(--white);
+  border: none;
+  padding: 14px 32px;
+  border-radius: 50px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition);
+  box-shadow: 0 4px 20px rgba(220, 39, 67, 0.45);
+  letter-spacing: 0.03em;
+}
+
+.btn-story-hero:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 30px rgba(220, 39, 67, 0.55);
+  filter: brightness(1.08);
+}
+
+/* ── UPLOAD DESTINATION TABS ── */
+.upload-tabs {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.upload-tab {
+  flex: 1;
+  background: #fdf6f9;
+  border: 1px solid var(--rose-light);
+  color: var(--text-soft);
+  padding: 12px 18px;
+  border-radius: 30px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition);
+  text-align: center;
+  outline: none;
+}
+
+.upload-tab:hover {
+  background: var(--rose-light);
+  color: var(--rose-deep);
+}
+
+.upload-tab.active {
+  background: linear-gradient(135deg, var(--rose), var(--rose-deep));
+  color: white;
+  border-color: var(--rose);
+  box-shadow: 0 4px 12px rgba(201, 123, 144, 0.25);
+}
+
+#tab-story.active {
+  background: linear-gradient(45deg, #f09433, #e6683c, #cc2366);
+  border-color: #e6683c;
+  box-shadow: 0 4px 12px rgba(230, 104, 60, 0.35);
+}
+
+/* ── ADD STORY BUBBLE SPECIAL STYLING ── */
+.add-story-bubble .story-avatar {
+  background: #fff !important;
+  border: 2px solid #fff !important;
+}
+
+.add-story-bubble .story-avatar span {
+  font-size: 2.2rem;
+  font-weight: 300;
+  color: var(--rose-deep);
+  line-height: 1;
+}
 }

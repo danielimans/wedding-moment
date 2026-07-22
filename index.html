@@ -37,7 +37,8 @@
       </div>
       <p class="hero-invite">Share your love, memories &amp; wishes with us</p>
       <div class="hero-btns">
-        <button class="btn-primary" onclick="scrollToSection('upload-section')">&#128247; Share a Moment</button>
+        <button class="btn-primary" onclick="selectUploadMode('gallery')">&#128247; Share Live Moment</button>
+        <button class="btn-story-hero" onclick="selectUploadMode('story')">✨ Create Story</button>
         <button class="btn-secondary" onclick="scrollToSection('gallery-section')">View Gallery</button>
         <button class="btn-qr" onclick="openQrModal()">&#128241; QR Code</button>
       </div>
@@ -91,16 +92,10 @@
             <input type="text" id="upload-caption" placeholder="A sweet little note..." maxlength="120" />
           </div>
           <div class="meta-row post-dest-row">
-            <label>Share to</label>
-            <div class="dest-toggles">
-              <label class="dest-toggle">
-                <input type="checkbox" id="post-to-gallery" checked />
-                <span>Gallery 🖼️</span>
-              </label>
-              <label class="dest-toggle">
-                <input type="checkbox" id="post-to-stories" />
-                <span>Story ✨</span>
-              </label>
+            <label>Upload Destination</label>
+            <div class="upload-tabs">
+              <button type="button" class="upload-tab active" id="tab-gallery">Live Moment 🖼️</button>
+              <button type="button" class="upload-tab" id="tab-story">Story ✨</button>
             </div>
           </div>
           <div class="preview-strip" id="preview-strip"></div>
