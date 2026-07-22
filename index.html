@@ -97,6 +97,30 @@
               <button type="button" class="upload-tab" id="tab-story">Story ✨</button>
             </div>
           </div>
+
+          <!-- Story Customizer (Filter & Music) -->
+          <div id="story-customizer" style="display: none;" class="story-customizer-wrap">
+            <div class="meta-row">
+              <label>Choose Filter ✨</label>
+              <div class="filters-scroll" id="filters-scroll">
+                <!-- Filters injected via JS -->
+              </div>
+            </div>
+            <div class="meta-row">
+              <label>Add Background Music 🎵</label>
+              <div class="music-selector-container">
+                <select id="music-select">
+                  <option value="" data-title="">— No Music —</option>
+                  <option value="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" data-title="Wedding Waltz 🎹">Wedding Waltz 🎹</option>
+                  <option value="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3" data-title="Acoustic Love 🎸">Acoustic Love 🎸</option>
+                  <option value="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3" data-title="Violin Romance 🎻">Violin Romance 🎻</option>
+                  <option value="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3" data-title="Sweet Lofi ☁️">Sweet Lofi ☁️</option>
+                </select>
+                <button type="button" class="btn-play-preview" id="btn-play-preview" title="Preview Song">▶ Preview</button>
+              </div>
+            </div>
+          </div>
+
           <div class="preview-strip" id="preview-strip"></div>
           <button class="btn-upload" id="upload-btn" disabled>
             <span id="upload-btn-text">Post to Gallery ✨</span>

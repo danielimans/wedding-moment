@@ -18,6 +18,9 @@ export default async function handler(req, res) {
     const caption = decodeURIComponent(req.headers['x-caption'] || '');
     const isVideo = req.headers['x-is-video'] === 'true';
     const isStory = req.headers['x-is-story'] === 'true';
+    const filter = decodeURIComponent(req.headers['x-filter'] || '');
+    const songUrl = decodeURIComponent(req.headers['x-song-url'] || '');
+    const songTitle = decodeURIComponent(req.headers['x-song-title'] || '');
 
     // Upload file stream to Vercel Blob (using default or addRandomSuffix)
     const blob = await put(`wedding-media/${Date.now()}-${filename}`, req, {
@@ -33,7 +36,10 @@ export default async function handler(req, res) {
       storageUrl: blob.url,
       ts: Date.now(),
       likes: 0,
-      isStory: isStory
+      isStory: isStory,
+      filter: filter,
+      songUrl: songUrl,
+      songTitle: songTitle
     };
 
     // Store item in KV store array (or fallback to memory array if KV env not bound yet)
