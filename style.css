@@ -2288,4 +2288,95 @@ body {
   color: var(--rose-deep);
   line-height: 1;
 }
+
+/* ── RESPONSIVE MOBILE OPTIMIZATIONS ── */
+@media (max-width: 600px) {
+  .section {
+    padding: 48px 0;
+  }
+  
+  .hero-content {
+    padding: 0 16px;
+  }
+  
+  .hero-names {
+    font-size: 2.5rem;
+  }
+  
+  .hero-btns {
+    flex-direction: column;
+    width: 100%;
+    max-width: 320px;
+    margin: 0 auto;
+    gap: 10px;
+  }
+  
+  .hero-btns button,
+  .hero-btns a {
+    width: 100%;
+    padding: 12px 20px;
+    font-size: 0.9rem;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  .upload-card {
+    margin: 0 12px;
+    border-radius: 12px;
+  }
+  
+  .upload-zone {
+    margin: 12px;
+    padding: 32px 16px;
+  }
+  
+  .upload-icon {
+    font-size: 2.2rem;
+    margin-bottom: 8px;
+  }
+  
+  .upload-text {
+    font-size: 0.95rem;
+  }
+  
+  .upload-hint {
+    font-size: 0.8rem;
+  }
+  
+  .upload-meta {
+    padding: 0 16px 16px;
+  }
+  
+  .upload-tabs {
+    gap: 8px;
+  }
+  
+  .upload-tab {
+    padding: 10px 12px;
+    font-size: 0.82rem;
+  }
+  
+  .stories-row-container {
+    margin: 0 12px 20px;
+    padding: 16px 12px;
+  }
+  
+  .gallery-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    padding: 0 12px;
+  }
+  
+  .message-form-card {
+    margin: 0 12px 32px;
+    padding: 20px 16px;
+  }
+  
+  .messages-wall {
+    padding: 0 12px;
+    grid-template-columns: 1fr;
+  }
+}
 }
