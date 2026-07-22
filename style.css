@@ -1787,6 +1787,9 @@ body {
   align-items: center;
   justify-content: center;
 }
+.camera-modal[hidden] {
+  display: none !important;
+}
 .camera-backdrop {
   position: absolute;
   inset: 0;
