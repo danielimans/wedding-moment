@@ -1431,8 +1431,14 @@
     { name: 'Juno', css: 'sepia(0.2) saturate(1.4) contrast(1.15)' },
     { name: 'Valencia', css: 'sepia(0.15) contrast(1.05) saturate(1.3)' },
     { name: 'Gingham', css: 'sepia(0.15) contrast(0.85) brightness(1.05)' },
-    { name: 'Mono', css: 'grayscale(1) contrast(1.25)' },
-    { name: 'Vintage', css: 'sepia(0.4) contrast(0.9) brightness(0.95)' }
+    { name: 'Sunrise 🌅', css: 'sepia(0.3) saturate(1.3) contrast(1.1) brightness(1.05) hue-rotate(10deg)' },
+    { name: 'Sunset 🌇', css: 'sepia(0.2) saturate(1.5) contrast(1.1) hue-rotate(-10deg) brightness(1.02)' },
+    { name: 'Dreamy ☁️', css: 'contrast(1.1) brightness(1.05) hue-rotate(-15deg) saturate(1.1)' },
+    { name: 'Dramatic 🎬', css: 'contrast(1.35) saturate(0.9) brightness(0.95)' },
+    { name: 'Golden ✨', css: 'sepia(0.35) saturate(1.25) contrast(1.05) brightness(1.08)' },
+    { name: 'Mono 🖤', css: 'grayscale(1) contrast(1.25)' },
+    { name: 'Inkwell ✒️', css: 'grayscale(1) contrast(1.4) brightness(0.95)' },
+    { name: 'Vintage 🎞️', css: 'sepia(0.4) contrast(0.9) brightness(0.95)' }
   ];
 
   function initStoryCustomizer() {
