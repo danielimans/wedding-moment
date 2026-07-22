@@ -1975,6 +1975,9 @@ body {
   align-items: center;
   justify-content: center;
 }
+.story-viewer[hidden] {
+  display: none !important;
+}
 .story-viewer-backdrop {
   position: absolute;
   inset: 0;
@@ -2017,6 +2020,7 @@ body {
   z-index: 99999 !important;
   pointer-events: auto !important;
   text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  transition: opacity 0.25s ease;
 }
 
 .story-viewer-progress {
@@ -2027,6 +2031,7 @@ body {
   left: 12px;
   right: 12px;
   z-index: 10;
+  transition: opacity 0.25s ease;
 }
 .story-progress-segment {
   flex: 1;
@@ -2054,6 +2059,7 @@ body {
   gap: 10px;
   z-index: 10;
   color: var(--white);
+  transition: opacity 0.25s ease;
 }
 .story-viewer-avatar {
   width: 38px;
@@ -2086,8 +2092,8 @@ body {
 
 .story-viewer-nav {
   position: absolute;
-  top: 80px;
-  bottom: 120px;
+  top: 0;
+  bottom: 0;
   width: 25%;
   z-index: 5;
   cursor: pointer;
@@ -2098,6 +2104,15 @@ body {
 .story-viewer-nav.right {
   right: 0;
   width: 75%; /* right click is much larger for intuitive skip */
+}
+
+/* Pause state styling: hide chrome UI just like Instagram */
+.story-viewer-container.paused .story-viewer-header,
+.story-viewer-container.paused .story-viewer-close,
+.story-viewer-container.paused .story-viewer-progress,
+.story-viewer-container.paused .story-viewer-footer {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .story-viewer-media {
@@ -2126,6 +2141,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  transition: opacity 0.25s ease;
 }
 .story-viewer-caption {
   font-size: 0.95rem;
