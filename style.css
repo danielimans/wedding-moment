@@ -599,20 +599,9 @@ body {
 }
 
 .gallery-grid {
-  columns: 3;
-  column-gap: 16px;
-}
-
-@media (max-width: 768px) {
-  .gallery-grid {
-    columns: 2;
-  }
-}
-
-@media (max-width: 480px) {
-  .gallery-grid {
-    columns: 1;
-  }
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
 }
 
 .gallery-empty {
@@ -670,11 +659,11 @@ body {
 
 /* ── MODERN GALLERY CARDS (.gallery-card) ── */
 .gallery-card {
-  break-inside: avoid;
-  margin-bottom: 20px;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
   border-radius: 16px;
   overflow: hidden;
-  background: var(--white);
   box-shadow: 0 8px 25px rgba(124, 45, 68, 0.08);
   border: 1px solid var(--rose-light);
   transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -687,17 +676,20 @@ body {
 }
 
 .card-media-wrap {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
   overflow: hidden;
   cursor: pointer;
   background: #fdf8fa;
+  z-index: 1;
 }
 
 .card-media-wrap img,
 .card-media-wrap video {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
   object-fit: cover;
   transition: transform 0.4s ease;
@@ -719,6 +711,7 @@ body {
   padding: 4px 10px;
   border-radius: 20px;
   backdrop-filter: blur(4px);
+  z-index: 2;
 }
 
 .play-overlay {
@@ -730,6 +723,7 @@ body {
   background: rgba(0, 0, 0, 0.2);
   opacity: 0.8;
   transition: opacity 0.3s ease;
+  z-index: 2;
 }
 
 .play-overlay span {
@@ -751,7 +745,18 @@ body {
 }
 
 .card-body {
-  padding: 16px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 24px 16px 16px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.45) 60%, rgba(0, 0, 0, 0) 100%);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: auto;
 }
 
 .card-author {
@@ -765,14 +770,14 @@ body {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--rose-light), #fce7ef);
-  color: var(--rose-deep);
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
   font-weight: 600;
   font-size: 0.82rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--rose-light);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   flex-shrink: 0;
 }
 
@@ -784,19 +789,26 @@ body {
 .author-name {
   font-size: 0.88rem;
   font-weight: 600;
-  color: var(--text);
+  color: white;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .card-time {
   font-size: 0.72rem;
-  color: #a08898;
+  color: rgba(255, 255, 255, 0.75);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .card-caption {
-  font-size: 0.88rem;
-  color: var(--text-soft);
-  line-height: 1.45;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.18rem;
+  font-style: italic;
+  color: white;
+  line-height: 1.35;
   margin-bottom: 12px;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .card-footer {
@@ -804,32 +816,33 @@ body {
   align-items: center;
   justify-content: space-between;
   padding-top: 10px;
-  border-top: 1px solid #f6ecf1;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .like-btn {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #fdf6f9;
-  border: 1px solid var(--rose-light);
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 20px;
   padding: 5px 12px;
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--text-soft);
+  color: white;
   cursor: pointer;
+  backdrop-filter: blur(4px);
   transition: all 0.2s ease;
 }
 
 .like-btn:hover {
-  background: var(--rose-light);
-  color: var(--rose-deep);
+  background: rgba(255, 255, 255, 0.28);
+  color: white;
 }
 
 .like-btn.liked {
-  background: #ffe6ef;
-  border-color: var(--rose);
+  background: rgba(255, 230, 239, 0.9);
+  border-color: #ffe6ef;
   color: var(--rose-deep);
 }
 
@@ -857,25 +870,26 @@ body {
 }
 
 .action-btn {
-  background: #fdf6f9;
-  border: 1px solid var(--rose-light);
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 8px;
   padding: 5px 10px;
   font-size: 0.78rem;
   font-weight: 500;
-  color: var(--text-soft);
+  color: white;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  backdrop-filter: blur(4px);
   transition: all 0.2s ease;
 }
 
 .action-btn:hover {
-  background: var(--rose-light);
-  color: var(--rose-deep);
-  border-color: var(--rose);
+  background: rgba(255, 255, 255, 0.28);
+  color: white;
+  border-color: white;
 }
 
 
