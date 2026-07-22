@@ -132,7 +132,7 @@
     nav.className = 'nav';
     nav.id = 'navbar';
     nav.innerHTML = `
-      <div class="nav-brand">Liyana &amp; Daniel Iman</div>
+      <div class="nav-brand">Yana &amp; Daniel</div>
       <ul class="nav-links">
         <li><a href="#" onclick="scrollToSection('upload-section');return false;">Upload</a></li>
         <li><a href="#" onclick="scrollToSection('gallery-section');return false;">Gallery</a></li>
@@ -319,7 +319,7 @@
     }
 
     // Expose hook for camera uploads
-    window.addCapturedFile = function(file) {
+    window.addCapturedFile = function (file) {
       pendingFiles.push(file);
       renderThumb(file);
       updateBtn();
@@ -814,7 +814,7 @@
         };
         cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
         video.srcObject = cameraStream;
-        video.play().catch(() => {});
+        video.play().catch(() => { });
         video.hidden = false;
       } catch (err) {
         console.error('Camera access failed:', err);
@@ -918,7 +918,7 @@
         previewImg.hidden = false;
         previewContainer.hidden = false;
         video.hidden = true;
-        
+
         captureBtn.hidden = true;
         retryBtn.hidden = false;
         useBtn.hidden = false;
@@ -959,7 +959,7 @@
         previewVid.src = URL.createObjectURL(blob);
         previewVid.hidden = false;
         previewContainer.hidden = false;
-        previewVid.play().catch(() => {});
+        previewVid.play().catch(() => { });
         video.hidden = true;
 
         captureBtn.hidden = true;
@@ -1109,7 +1109,7 @@
 
     groupedStories = {};
     const stories = mediaItems.filter(m => m.isStory);
-    
+
     // Always show stories row container so guests see the option to post stories
     document.getElementById('stories-row-container').style.display = 'block';
 
@@ -1149,16 +1149,16 @@
 
       const bubble = document.createElement('div');
       bubble.className = `story-bubble ${isGroupViewed ? 'viewed' : ''}`;
-      
+
       const initialsText = initials(name);
       const latestStory = group[group.length - 1];
 
       bubble.innerHTML = `
         <div class="story-avatar-wrap">
           <div class="story-avatar">
-            ${latestStory.type === 'image' 
-              ? `<img src="${escHtml(latestStory.storageUrl)}" style="width:100%;height:100%;object-fit:cover;" />` 
-              : initialsText}
+            ${latestStory.type === 'image'
+          ? `<img src="${escHtml(latestStory.storageUrl)}" style="width:100%;height:100%;object-fit:cover;" />`
+          : initialsText}
           </div>
         </div>
         <div class="story-username">${escHtml(name)}</div>
@@ -1180,7 +1180,7 @@
     if (startIndex === -1) startIndex = 0;
 
     currentStoryIndex = startIndex;
-    
+
     const viewer = document.getElementById('story-viewer');
     viewer.removeAttribute('hidden');
     document.body.style.overflow = 'hidden';
@@ -1208,7 +1208,7 @@
         viewer.setAttribute('hidden', '');
       }
       document.body.style.overflow = '';
-      
+
       renderStoriesRow();
     } catch (err) {
       console.error('Error closing story viewer:', err);
@@ -1269,7 +1269,7 @@
       vid.autoplay = true;
       vid.playsInline = true;
       vid.muted = false;
-      
+
       vid.onloadedmetadata = () => {
         storyDuration = Math.min(15000, vid.duration * 1000) || 10000;
         startStoryTimer(storyDuration);
