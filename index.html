@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Yana &amp; Daniel – Our Wedding Day 💍</title>
   <meta name="description"
-    content="Celebrate the wedding of Yana & Daniel. Share photos, videos, and heartfelt messages with the happy couple and all their guests." />
+    content="Celebrate the wedding of Yana & Daniel. Share photos, videos, voice wishes, and heartfelt messages with the happy couple and all their guests." />
   <link
     href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap"
     rel="stylesheet" />
@@ -39,6 +39,8 @@
       <div class="hero-btns">
         <button class="btn-primary" onclick="selectUploadMode('gallery')">&#128247; Share Live Moment</button>
         <button class="btn-secondary" onclick="scrollToSection('gallery-section')">View Gallery</button>
+        <button class="btn-qr" onclick="openGiftModal()">&#127873; Salam Kaut</button>
+        <button class="btn-qr" onclick="openRsvpModal()">&#128140; RSVP</button>
         <button class="btn-qr" onclick="openQrModal()">&#128241; QR Code</button>
       </div>
     </div>
@@ -68,7 +70,7 @@
         <div class="upload-zone" id="upload-zone">
           <div class="upload-icon">&#128247;</div>
           <p class="upload-text">Upload photos or videos here</p>
-          <p class="upload-hint">· max 100 MB each</p>
+          <p class="upload-hint">JPG, PNG, MP4, MOV · max 100 MB each</p>
           <input type="file" id="file-input" multiple accept="image/*,video/*" hidden />
           <button type="button" class="btn-camera-trigger" id="open-camera-btn">📷 Use Camera</button>
         </div>
@@ -84,12 +86,29 @@
         <div class="upload-meta" id="upload-meta">
           <div class="meta-row">
             <label for="guest-name">Your Name</label>
-            <input type="text" id="guest-name" placeholder="e.g. Aunt Maria" maxlength="40" />
+            <input type="text" id="guest-name" placeholder="e.g. Aunt Maria" maxlength="40" autocomplete="name" />
           </div>
           <div class="meta-row">
             <label for="upload-caption">Caption (optional)</label>
             <input type="text" id="upload-caption" placeholder="A sweet little note..." maxlength="120" />
           </div>
+
+          <!-- Photo Moment Tags / Scavenger Hunt -->
+          <div class="meta-row">
+            <div class="tag-label-row">
+              <label>Photo Moment Tag / Scavenger Hunt (optional)</label>
+              <span class="scavenger-progress" id="scavenger-progress">0 / 6 moments captured</span>
+            </div>
+            <div class="moment-tags-picker" id="upload-moment-tags">
+              <button type="button" class="moment-tag-chip" data-tag="With the Couple">💍 With the Couple</button>
+              <button type="button" class="moment-tag-chip" data-tag="Table Groupfie">🥂 Table Groupfie</button>
+              <button type="button" class="moment-tag-chip" data-tag="Best Outfit">✨ Best Outfit</button>
+              <button type="button" class="moment-tag-chip" data-tag="Candid">📸 Candid</button>
+              <button type="button" class="moment-tag-chip" data-tag="Feast & Cake">🎂 Feast &amp; Cake</button>
+              <button type="button" class="moment-tag-chip" data-tag="Joy & Tears">🥹 Joy &amp; Tears</button>
+            </div>
+          </div>
+
           <div class="meta-row post-dest-row">
             <label>Upload Destination</label>
             <div class="upload-tabs">
@@ -127,7 +146,7 @@
 
           <div class="preview-strip" id="preview-strip"></div>
           <button class="btn-upload" id="upload-btn" disabled>
-            <span id="upload-btn-text">Post to Gallery ✨</span>
+            <span id="upload-btn-text">Post to Gallery 🖼️</span>
             <span id="upload-spinner" class="spinner hidden"></span>
           </button>
         </div>
@@ -157,10 +176,32 @@
           <button class="filter-tab" data-filter="image">Photos</button>
           <button class="filter-tab" data-filter="video">Videos</button>
         </div>
+        <div class="gallery-search-sort">
+          <div class="gallery-search-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="search" id="gallery-search" placeholder="Search guest or caption..." maxlength="50" />
+          </div>
+          <select id="gallery-sort" class="gallery-sort-select" aria-label="Sort gallery">
+            <option value="newest">Newest First</option>
+            <option value="likes">Most Liked ❤️</option>
+            <option value="oldest">Oldest First</option>
+          </select>
+        </div>
         <div class="gallery-right-controls">
           <div class="live-badge" id="live-badge">&#128994; Live · 0 memories</div>
           <div class="gallery-stats" id="gallery-stats"></div>
         </div>
+      </div>
+
+      <!-- Gallery Moment Tag Filter Pills -->
+      <div class="gallery-tag-filters" id="gallery-tag-filters">
+        <button type="button" class="tag-filter-pill active" data-tag="all">All Moments</button>
+        <button type="button" class="tag-filter-pill" data-tag="With the Couple">💍 With the Couple</button>
+        <button type="button" class="tag-filter-pill" data-tag="Table Groupfie">🥂 Table Groupfie</button>
+        <button type="button" class="tag-filter-pill" data-tag="Best Outfit">✨ Best Outfit</button>
+        <button type="button" class="tag-filter-pill" data-tag="Candid">📸 Candid</button>
+        <button type="button" class="tag-filter-pill" data-tag="Feast & Cake">🎂 Feast &amp; Cake</button>
+        <button type="button" class="tag-filter-pill" data-tag="Joy & Tears">🥹 Joy &amp; Tears</button>
       </div>
 
       <div class="gallery-grid" id="gallery-grid">
@@ -175,18 +216,18 @@
     </div>
   </section>
 
-  <!-- ── MESSAGES ── -->
+  <!-- ── MESSAGES & AUDIO GUESTBOOK ── -->
   <section class="section" id="messages-section">
     <div class="container">
       <div class="section-header">
         <h2 class="section-title">Wishes for the Couple</h2>
-        <p class="section-sub">Leave a heartfelt message for Yana &amp; Daniel</p>
+        <p class="section-sub">Leave a heartfelt written note or voice wish for Yana &amp; Daniel</p>
       </div>
 
       <div class="message-form-card">
         <div class="meta-row">
           <label for="msg-name">Your Name</label>
-          <input type="text" id="msg-name" placeholder="Your name" maxlength="40" />
+          <input type="text" id="msg-name" placeholder="Your name" maxlength="40" autocomplete="name" />
         </div>
         <div class="meta-row">
           <label for="msg-relation">Relation to Couple</label>
@@ -201,10 +242,36 @@
           </select>
         </div>
         <div class="meta-row">
-          <label for="msg-text">Your Message</label>
+          <label for="msg-text">Your Message (optional if recording a voice wish)</label>
           <textarea id="msg-text" placeholder="Write your heartfelt wishes here..." maxlength="500" rows="4"></textarea>
           <span class="char-count" id="char-count">0 / 500</span>
         </div>
+
+        <!-- Audio Guestbook Recorder -->
+        <div class="meta-row">
+          <label>Audio Guestbook · Voice Wish (optional, up to 30s) 🎙️</label>
+          <div class="voice-recorder-box" id="voice-recorder-box">
+            <div class="voice-recorder-controls" id="voice-controls-idle">
+              <button type="button" class="btn-voice-record" id="voice-record-btn">
+                <span class="mic-dot">🎙️</span> Record Voice Wish
+              </button>
+              <span class="voice-hint">Tap to record a short 15–30s blessing</span>
+            </div>
+            <div class="voice-recorder-active hidden" id="voice-controls-recording">
+              <span class="voice-rec-pulse"></span>
+              <span class="voice-rec-timer" id="voice-rec-timer">00:00 / 00:30</span>
+              <div class="voice-wave" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <button type="button" class="btn-voice-stop" id="voice-stop-btn">⏹ Stop</button>
+            </div>
+            <div class="voice-recorder-preview hidden" id="voice-controls-preview">
+              <audio id="voice-preview-audio" controls></audio>
+              <button type="button" class="btn-voice-clear" id="voice-clear-btn" title="Remove voice note">✕ Remove</button>
+            </div>
+          </div>
+        </div>
+
         <button class="btn-primary" id="post-msg-btn">Send Wishes &#128140;</button>
       </div>
 
@@ -217,13 +284,38 @@
     </div>
   </section>
 
+  <!-- ── SALAM KAUT / DIGITAL GIFT SECTION ── -->
+  <section class="section gift-section" id="gift-section">
+    <div class="container">
+      <div class="gift-banner-card">
+        <div class="gift-banner-icon">🎁</div>
+        <h2 class="section-title">Salam Kaut &amp; Blessings</h2>
+        <p class="gift-banner-text" id="gift-section-note">
+          Your presence and prayers are the greatest gift of all. If you wish to bless us with a digital Salam Kaut, we've made DuitNow available below.
+        </p>
+        <div class="gift-banner-actions">
+          <button type="button" class="btn-primary" onclick="openGiftModal()">🌸 View DuitNow QR &amp; Details</button>
+          <button type="button" class="btn-secondary-dark" onclick="openRsvpModal()">💌 Confirm RSVP</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ── FOOTER ── -->
   <footer class="footer">
     <div class="container">
       <p class="footer-names">Yana &amp; Daniel</p>
       <p class="footer-date">June 03, 2029 &middot; Forever</p>
-      <div class="footer-qr-hint" onclick="openQrModal()">
-        <span>&#128241;</span> Share this page — tap to show QR code
+      <div class="footer-actions-row">
+        <div class="footer-qr-hint" onclick="openQrModal()">
+          <span>&#128241;</span> Table QR Code
+        </div>
+        <a class="footer-qr-hint" href="/tv.html" target="_blank" rel="noopener">
+          <span>&#128250;</span> TV Wall Mode
+        </a>
+        <div class="footer-qr-hint" onclick="openCoupleDashboard()">
+          <span>&#128274;</span> Couple Dashboard
+        </div>
       </div>
       <p class="footer-note">Made with &#9829; for our special day</p>
     </div>
@@ -237,6 +329,7 @@
     <button class="lightbox-nav next" id="lb-next">&#8250;</button>
     <div class="lightbox-content" id="lb-content"></div>
     <div class="lightbox-info" id="lb-info"></div>
+    <p class="lightbox-swipe-hint">Swipe left/right to browse · Swipe down to close</p>
     <a class="lightbox-download" id="lb-download" target="_blank" rel="noopener">&#8681; Download</a>
   </div>
 
@@ -327,11 +420,258 @@
     </div>
   </div>
 
+  <!-- ── SALAM KAUT / DUITNOW GIFT MODAL ── -->
+  <div class="modal-overlay" id="gift-modal" hidden>
+    <div class="modal-backdrop" id="gift-backdrop"></div>
+    <div class="modal-box gift-modal-box">
+      <button class="qr-close" id="gift-close">&#10005;</button>
+      <div class="duitnow-badge">DuitNow QR · Salam Kaut</div>
+      <h3 class="qr-title">Liyana &amp; Daniel Iman</h3>
+      <p class="gift-modal-note" id="gift-modal-note">
+        Your presence is the greatest gift of all. If you wish to bless us with a digital Salam Kaut, you may scan the DuitNow QR below.
+      </p>
+
+      <div class="duitnow-qr-frame" id="duitnow-qr-frame">
+        <img id="duitnow-qr-img" alt="DuitNow QR Code" class="hidden" />
+        <div id="duitnow-qr-placeholder" class="duitnow-placeholder">
+          <div class="duitnow-placeholder-icon">💗</div>
+          <p><strong>DuitNow QR Coming Soon</strong></p>
+          <p class="duitnow-placeholder-sub">Couple can upload their DuitNow QR image anytime from the Couple Dashboard.</p>
+        </div>
+      </div>
+
+      <div class="gift-bank-card" id="gift-bank-card">
+        <div class="gift-bank-row">
+          <span class="gift-bank-label">Bank</span>
+          <strong id="gift-bank-name">Maybank / DuitNow</strong>
+        </div>
+        <div class="gift-bank-row">
+          <span class="gift-bank-label">Account Name</span>
+          <strong id="gift-account-name">Liyana &amp; Daniel Iman</strong>
+        </div>
+        <div class="gift-bank-row hidden" id="gift-account-num-row">
+          <span class="gift-bank-label">Account No.</span>
+          <div class="gift-account-copy">
+            <strong id="gift-account-number"></strong>
+            <button type="button" class="btn-mini-copy" id="copy-account-btn">📋 Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="gift-modal-footer">
+        <a id="gift-registry-link" href="#" target="_blank" rel="noopener" class="btn-primary hidden">🛍️ View Gift Registry</a>
+        <a id="gift-qr-download" href="#" download="DuitNow-Yana-Daniel.png" target="_blank" rel="noopener" class="btn-secondary-dark hidden">⬇️ Save QR Image</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RSVP MODAL ── -->
+  <div class="modal-overlay" id="rsvp-modal" hidden>
+    <div class="modal-backdrop" id="rsvp-backdrop"></div>
+    <div class="modal-box rsvp-modal-box">
+      <button class="qr-close" id="rsvp-close">&#10005;</button>
+      <p class="qr-eyebrow">June 03, 2029 · Johor Bahru</p>
+      <h3 class="qr-title">RSVP for Our Big Day</h3>
+      <p class="qr-sub">Let us know if you'll be celebrating with us!</p>
+
+      <div class="rsvp-form" id="rsvp-form">
+        <div class="meta-row">
+          <label for="rsvp-name">Your Full Name</label>
+          <input type="text" id="rsvp-name" placeholder="e.g. Aina & Family" maxlength="60" autocomplete="name" />
+        </div>
+        <div class="meta-row">
+          <label>Will you be attending?</label>
+          <div class="rsvp-toggle-row">
+            <button type="button" class="rsvp-choice-btn active" data-attending="yes">🎉 Joyfully Accepts</button>
+            <button type="button" class="rsvp-choice-btn" data-attending="no">💐 Regretfully Declines</button>
+          </div>
+        </div>
+        <div class="rsvp-attending-fields" id="rsvp-attending-fields">
+          <div class="rsvp-two-col">
+            <div class="meta-row">
+              <label for="rsvp-pax">Number of Guests (Pax)</label>
+              <select id="rsvp-pax">
+                <option value="1">1 Guest</option>
+                <option value="2" selected>2 Guests</option>
+                <option value="3">3 Guests</option>
+                <option value="4">4 Guests</option>
+                <option value="5">5 Guests</option>
+                <option value="6">6+ Guests</option>
+              </select>
+            </div>
+            <div class="meta-row">
+              <label for="rsvp-relation">Side / Relation</label>
+              <select id="rsvp-relation">
+                <option value="Guest">Guest</option>
+                <option value="Family of Bride">Family of Bride</option>
+                <option value="Family of Groom">Family of Groom</option>
+                <option value="Friend of Bride">Friend of Bride</option>
+                <option value="Friend of Groom">Friend of Groom</option>
+                <option value="Colleague">Colleague</option>
+              </select>
+            </div>
+          </div>
+          <div class="meta-row">
+            <label for="rsvp-dietary">Dietary Notes (optional)</label>
+            <input type="text" id="rsvp-dietary" placeholder="e.g. Vegetarian, nut allergy..." maxlength="120" />
+          </div>
+        </div>
+        <div class="meta-row">
+          <label for="rsvp-note">Quick Note (optional)</label>
+          <input type="text" id="rsvp-note" placeholder="Can't wait to celebrate with you!" maxlength="200" />
+        </div>
+        <button type="button" class="btn-primary rsvp-submit-btn" id="rsvp-submit-btn">Confirm RSVP 💌</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PIN-PROTECTED COUPLE DASHBOARD MODAL ── -->
+  <div class="modal-overlay" id="admin-modal" hidden>
+    <div class="modal-backdrop" id="admin-backdrop"></div>
+    <div class="modal-box admin-modal-box">
+      <button class="qr-close" id="admin-close">&#10005;</button>
+
+      <!-- PIN Gate -->
+      <div id="admin-pin-gate" class="admin-pin-gate">
+        <div class="admin-lock-icon">🔐</div>
+        <h3 class="qr-title">Couple Dashboard</h3>
+        <p class="qr-sub">Enter your couple PIN to manage memories, wishes, RSVPs &amp; downloads</p>
+        <div class="admin-pin-input-row">
+          <input type="password" id="admin-pin-input" placeholder="Enter PIN" inputmode="numeric" maxlength="16" />
+          <button type="button" class="btn-primary" id="admin-pin-submit">Unlock</button>
+        </div>
+        <p class="admin-pin-hint">Default PIN is your wedding date (<code>030629</code>) unless customized via <code>COUPLE_PIN</code>.</p>
+      </div>
+
+      <!-- Unlocked Dashboard -->
+      <div id="admin-panel" class="admin-panel hidden">
+        <div class="admin-header">
+          <div>
+            <p class="qr-eyebrow">Couple Control Center</p>
+            <h3 class="qr-title">Yana &amp; Daniel</h3>
+          </div>
+          <div class="admin-top-actions">
+            <a href="/tv.html" target="_blank" rel="noopener" class="btn-secondary-dark">📺 Open TV Wall</a>
+            <button type="button" class="btn-secondary-dark" id="admin-logout-btn">Lock 🔐</button>
+          </div>
+        </div>
+
+        <!-- Stats Strip -->
+        <div class="admin-stats-grid" id="admin-stats-grid">
+          <div class="admin-stat-card">
+            <span class="stat-val" id="stat-media">0</span>
+            <span class="stat-lbl">Photos &amp; Videos</span>
+          </div>
+          <div class="admin-stat-card">
+            <span class="stat-val" id="stat-stories">0</span>
+            <span class="stat-lbl">Stories</span>
+          </div>
+          <div class="admin-stat-card">
+            <span class="stat-val" id="stat-wishes">0</span>
+            <span class="stat-lbl">Wishes</span>
+          </div>
+          <div class="admin-stat-card">
+            <span class="stat-val" id="stat-rsvp-pax">0</span>
+            <span class="stat-lbl">Attending Pax</span>
+          </div>
+        </div>
+
+        <!-- Admin Navigation Tabs -->
+        <div class="admin-tabs">
+          <button type="button" class="admin-tab active" data-admin-tab="media">🖼️ Media</button>
+          <button type="button" class="admin-tab" data-admin-tab="wishes">💌 Wishes</button>
+          <button type="button" class="admin-tab" data-admin-tab="rsvps">📋 RSVPs</button>
+          <button type="button" class="admin-tab" data-admin-tab="gift">🎁 Salam Kaut</button>
+          <button type="button" class="admin-tab" data-admin-tab="export">📦 Download All</button>
+        </div>
+
+        <!-- Tab: Media Moderation -->
+        <div class="admin-tab-pane" id="admin-pane-media">
+          <div class="admin-list" id="admin-media-list"></div>
+        </div>
+
+        <!-- Tab: Wishes Moderation -->
+        <div class="admin-tab-pane hidden" id="admin-pane-wishes">
+          <div class="admin-list" id="admin-wishes-list"></div>
+        </div>
+
+        <!-- Tab: RSVPs -->
+        <div class="admin-tab-pane hidden" id="admin-pane-rsvps">
+          <div class="admin-rsvp-summary" id="admin-rsvp-summary"></div>
+          <div class="admin-list" id="admin-rsvp-list"></div>
+        </div>
+
+        <!-- Tab: Salam Kaut / DuitNow Settings -->
+        <div class="admin-tab-pane hidden" id="admin-pane-gift">
+          <div class="admin-settings-form">
+            <div class="meta-row">
+              <label>Upload DuitNow QR Image</label>
+              <div class="admin-qr-upload-row">
+                <input type="file" id="admin-duitnow-file" accept="image/*" />
+                <button type="button" class="btn-secondary-dark" id="admin-upload-qr-btn">⬆️ Upload QR</button>
+              </div>
+              <input type="url" id="admin-duitnow-url" placeholder="Or paste DuitNow QR image URL (https://...)" />
+            </div>
+            <div class="rsvp-two-col">
+              <div class="meta-row">
+                <label for="admin-bank-name">Bank Name</label>
+                <input type="text" id="admin-bank-name" placeholder="e.g. Maybank / CIMB / DuitNow" maxlength="80" />
+              </div>
+              <div class="meta-row">
+                <label for="admin-account-number">Account Number (optional)</label>
+                <input type="text" id="admin-account-number" placeholder="e.g. 1620 1234 5678" maxlength="60" />
+              </div>
+            </div>
+            <div class="meta-row">
+              <label for="admin-account-name">Account Holder Name</label>
+              <input type="text" id="admin-account-name" placeholder="e.g. Liyana & Daniel Iman" maxlength="100" />
+            </div>
+            <div class="meta-row">
+              <label for="admin-registry-url">Gift Registry Link (optional)</label>
+              <input type="url" id="admin-registry-url" placeholder="https://..." maxlength="400" />
+            </div>
+            <div class="meta-row">
+              <label for="admin-gift-note">Blessing Note</label>
+              <textarea id="admin-gift-note" rows="2" maxlength="300"></textarea>
+            </div>
+            <button type="button" class="btn-primary" id="admin-save-settings-btn">💾 Save Salam Kaut Details</button>
+          </div>
+        </div>
+
+        <!-- Tab: Download All / Keepsake Export -->
+        <div class="admin-tab-pane hidden" id="admin-pane-export">
+          <div class="export-cards">
+            <div class="export-card">
+              <h4>📦 Download All Photos, Videos &amp; Voice Notes (.zip)</h4>
+              <p>Bundles every uploaded gallery photo, video, story, and voice wish into organized folders in one ZIP file.</p>
+              <div class="upload-progress-wrap" id="zip-progress" style="display:none; margin: 12px 0;">
+                <div class="upload-progress-bar">
+                  <div class="upload-progress-fill" id="zip-progress-fill"></div>
+                </div>
+                <span class="upload-progress-label" id="zip-progress-label">0%</span>
+              </div>
+              <button type="button" class="btn-primary" id="btn-download-zip">⬇️ Download All Memories (.zip)</button>
+            </div>
+            <div class="export-card">
+              <h4>📖 Export Printable Keepsake Guestbook (PDF)</h4>
+              <p>Generates a beautifully formatted keepsake book of all wedding wishes ready to print or Save as PDF.</p>
+              <div class="export-btn-row">
+                <button type="button" class="btn-secondary-dark" id="btn-export-guestbook">🖨️ Open Printable Guestbook</button>
+                <button type="button" class="btn-secondary-dark" id="btn-export-json">📄 Export JSON Backup</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── TOAST ── -->
   <div class="toast" id="toast"></div>
 
-  <!-- ── QR Code library ── -->
+  <!-- ── Libraries (QR Code & JSZip for Couple Bulk Download) ── -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 
   <!-- ── App logic ── -->
   <script src="app.js"></script>

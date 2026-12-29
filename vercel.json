@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/tv", "destination": "/tv.html" },
     { "source": "/api/(.*)", "destination": "/api/$1" }
   ]
 }

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yana &amp; Daniel — Live Wedding TV Wall 📺</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Inter:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="tv.css" />
+</head>
+
+<body>
+  <div class="tv-shell" id="tv-shell">
+    <!-- ── MAIN MEDIA STAGE (LEFT 72%) ── -->
+    <main class="tv-stage" id="tv-stage">
+      <!-- Ambient blurred backdrop -->
+      <div class="tv-backdrop-blur" id="tv-backdrop-blur"></div>
+
+      <!-- Top live header -->
+      <div class="tv-stage-top">
+        <div class="tv-live-pill">
+          <span class="tv-live-dot"></span>
+          <span>LIVE WEDDING WALL</span>
+        </div>
+        <div class="tv-slide-counter" id="tv-slide-counter">Waiting for photos…</div>
+      </div>
+
+      <!-- New Arrival Banner -->
+      <div class="tv-new-banner hidden" id="tv-new-banner">✨ Just Shared!</div>
+
+      <!-- Media Frame -->
+      <div class="tv-media-frame" id="tv-media-frame">
+        <div class="tv-empty-state" id="tv-empty-state">
+          <div class="tv-empty-heart">💍</div>
+          <h1>Yana &amp; Daniel</h1>
+          <p>Scan the QR code on the right to share your photos, videos &amp; wishes live on this screen!</p>
+        </div>
+      </div>
+
+      <!-- Caption & Author Overlay -->
+      <div class="tv-caption-bar hidden" id="tv-caption-bar">
+        <div class="tv-author-wrap">
+          <div class="tv-avatar" id="tv-author-avatar">G</div>
+          <div>
+            <div class="tv-author-name-row">
+              <span class="tv-author-name" id="tv-author-name">Guest</span>
+              <span class="tv-meta-badge hidden" id="tv-tag-badge"></span>
+              <span class="tv-meta-badge tv-pin-badge hidden" id="tv-pin-badge">📌 Featured</span>
+            </div>
+            <div class="tv-caption-text" id="tv-caption-text"></div>
+          </div>
+        </div>
+        <div class="tv-likes-pill" id="tv-likes-pill">❤️ 0</div>
+      </div>
+
+      <!-- Slide Progress Bar -->
+      <div class="tv-progress-track">
+        <div class="tv-progress-fill" id="tv-progress-fill"></div>
+      </div>
+    </main>
+
+    <!-- ── SIDEBAR (RIGHT 28%) ── -->
+    <aside class="tv-sidebar">
+      <div class="tv-couple-card">
+        <p class="tv-eyebrow">June 03, 2029 · Johor Bahru</p>
+        <h1 class="tv-couple-names">Yana <span>&amp;</span> Daniel</h1>
+        <div class="tv-stats-row">
+          <div><strong id="tv-stat-photos">0</strong><span>Memories</span></div>
+          <div><strong id="tv-stat-wishes">0</strong><span>Wishes</span></div>
+        </div>
+      </div>
+
+      <!-- Rotating Wishes Spotlight -->
+      <div class="tv-wishes-panel">
+        <div class="tv-panel-title">💌 Live Wishes</div>
+        <div class="tv-wish-spotlight" id="tv-wish-spotlight">
+          <p class="tv-wish-empty">Send your heartfelt wishes and see them appear here live!</p>
+        </div>
+        <div class="tv-wish-dots" id="tv-wish-dots"></div>
+      </div>
+
+      <!-- Scan to Join QR Card -->
+      <div class="tv-qr-card">
+        <div class="tv-qr-code" id="tv-qr-code"></div>
+        <div class="tv-qr-copy">
+          <strong>Join the Celebration!</strong>
+          <p>Scan to upload photos, stories &amp; wishes to this TV</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Auto-hiding Control Bar (move mouse or press keys) -->
+    <div class="tv-controls" id="tv-controls">
+      <button type="button" id="tv-prev-btn" title="Previous (←)">⏮ Prev</button>
+      <button type="button" id="tv-play-btn" title="Play / Pause (Space)">⏸ Pause</button>
+      <button type="button" id="tv-next-btn" title="Next (→)">Next ⏭</button>
+      <select id="tv-speed-select" title="Slide duration">
+        <option value="6000">6s / slide</option>
+        <option value="9000" selected>9s / slide</option>
+        <option value="14000">14s / slide</option>
+      </select>
+      <label class="tv-toggle-stories">
+        <input type="checkbox" id="tv-include-stories" checked />
+        Include Stories
+      </label>
+      <button type="button" id="tv-fullscreen-btn" title="Fullscreen (F)">⛶ Fullscreen</button>
+      <a href="/" class="tv-back-link">← Site</a>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="tv.js"></script>
+</body>
+
+</html>

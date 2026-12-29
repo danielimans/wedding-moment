@@ -1,0 +1,553 @@
+/* ─────────────────────────────────────────────
+   WEDDING TV WALL MODE — tv.css
+   Cinematic 16:9 Banquet Hall Display
+───────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --rose: #e8a0b0;
+  --rose-deep: #c97b90;
+  --gold: #d6b25e;
+  --gold-light: #f5e8c0;
+  --bg-dark: #140911;
+  --panel-bg: rgba(30, 12, 24, 0.86);
+  --border: rgba(232, 160, 176, 0.22);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-dark);
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+}
+
+.tv-shell {
+  display: grid;
+  grid-template-columns: 1fr 390px;
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+}
+
+/* ── MAIN STAGE ── */
+.tv-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #2c1022 0%, #11060e 100%);
+}
+
+.tv-backdrop-blur {
+  position: absolute;
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(42px) brightness(0.36) saturate(1.25);
+  transform: scale(1.1);
+  transition: background-image 0.9s ease;
+  z-index: 0;
+}
+
+.tv-stage-top {
+  position: absolute;
+  top: 26px;
+  left: 32px;
+  right: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 6;
+}
+
+.tv-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(15, 6, 12, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 8px 18px;
+  border-radius: 50px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  backdrop-filter: blur(10px);
+}
+
+.tv-live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 12px #22c55e;
+  animation: pulseDot 1.8s infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.tv-slide-counter {
+  background: rgba(15, 6, 12, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 8px 16px;
+  border-radius: 50px;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+}
+
+.tv-new-banner {
+  position: absolute;
+  top: 82px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  background: linear-gradient(135deg, var(--gold), #b08030);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  padding: 8px 22px;
+  border-radius: 50px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: translateX(-50%) scale(0.8); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+.tv-media-frame {
+  position: relative;
+  z-index: 3;
+  width: 92%;
+  height: 78%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-media-frame img,
+.tv-media-frame video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 20px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  object-fit: contain;
+  animation: tvSlideIn 0.85s ease forwards;
+}
+
+.tv-media-frame img {
+  animation: tvSlideIn 0.85s ease forwards, kenBurns 14s ease-out forwards;
+}
+
+@keyframes tvSlideIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes kenBurns {
+  from { transform: scale(1); }
+  to { transform: scale(1.045); }
+}
+
+.tv-empty-state {
+  text-align: center;
+  max-width: 560px;
+  padding: 40px;
+}
+
+.tv-empty-heart {
+  font-size: 4rem;
+  margin-bottom: 16px;
+}
+
+.tv-empty-state h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 4.5rem;
+  font-weight: 300;
+  color: var(--gold-light);
+  margin-bottom: 14px;
+}
+
+.tv-empty-state p {
+  font-size: 1.2rem;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.6;
+}
+
+/* Caption Bar */
+.tv-caption-bar {
+  position: absolute;
+  bottom: 24px;
+  left: 32px;
+  right: 32px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: rgba(16, 6, 13, 0.72);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  padding: 16px 22px;
+  border-radius: 18px;
+}
+
+.tv-author-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tv-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--rose), var(--rose-deep));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.tv-author-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tv-author-name {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.tv-meta-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(232, 160, 176, 0.25);
+  color: var(--rose);
+  border: 1px solid rgba(232, 160, 176, 0.35);
+}
+
+.tv-pin-badge {
+  background: rgba(214, 178, 94, 0.25);
+  color: var(--gold-light);
+  border-color: rgba(214, 178, 94, 0.45);
+}
+
+.tv-caption-text {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.55rem;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.92);
+  margin-top: 2px;
+}
+
+.tv-likes-pill {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 10px 18px;
+  border-radius: 50px;
+  font-size: 1rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.tv-progress-track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  z-index: 7;
+}
+
+.tv-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--rose), var(--gold));
+}
+
+/* ── RIGHT SIDEBAR ── */
+.tv-sidebar {
+  background: linear-gradient(180deg, #210d1a 0%, #150811 100%);
+  border-left: 1px solid var(--border);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  z-index: 5;
+}
+
+.tv-couple-card {
+  text-align: center;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tv-eyebrow {
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  opacity: 0.85;
+}
+
+.tv-couple-names {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2.8rem;
+  font-weight: 300;
+  line-height: 1.1;
+  margin: 6px 0 14px;
+}
+
+.tv-couple-names span {
+  font-style: italic;
+  color: var(--gold);
+}
+
+.tv-stats-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tv-stats-row > div {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px;
+}
+
+.tv-stats-row strong {
+  display: block;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.9rem;
+  color: var(--rose);
+  line-height: 1;
+}
+
+.tv-stats-row span {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* Wishes Panel */
+.tv-wishes-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.tv-panel-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  margin-bottom: 12px;
+}
+
+.tv-wish-spotlight {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--rose);
+  border-radius: 16px;
+  padding: 20px;
+  animation: tvSlideIn 0.5s ease;
+}
+
+.tv-wish-spotlight.is-pinned {
+  border-left-color: var(--gold);
+}
+
+.tv-wish-text {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.55rem;
+  font-style: italic;
+  line-height: 1.45;
+  color: #fff;
+  margin-bottom: 14px;
+}
+
+.tv-wish-author {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--rose);
+}
+
+.tv-wish-rel {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 2px;
+}
+
+.tv-wish-voice-pill {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 0.76rem;
+  background: rgba(232, 160, 176, 0.2);
+  color: var(--rose);
+  padding: 4px 10px;
+  border-radius: 16px;
+}
+
+.tv-wish-empty {
+  color: rgba(255, 255, 255, 0.6);
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.tv-wish-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.tv-wish-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.tv-wish-dots span.active {
+  background: var(--gold);
+  width: 18px;
+  border-radius: 6px;
+}
+
+/* QR Card */
+.tv-qr-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  color: #3a2a35;
+  border-radius: 18px;
+  padding: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.tv-qr-code {
+  width: 108px;
+  height: 108px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-qr-copy strong {
+  display: block;
+  font-size: 0.98rem;
+  color: #7c2d44;
+  margin-bottom: 4px;
+}
+
+.tv-qr-copy p {
+  font-size: 0.8rem;
+  color: #6b5262;
+  line-height: 1.4;
+}
+
+/* ── AUTO-HIDING CONTROLS ── */
+.tv-controls {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 6, 12, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 8px 14px;
+  border-radius: 50px;
+  backdrop-filter: blur(12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.tv-controls.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tv-controls button,
+.tv-controls select,
+.tv-back-link {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  padding: 7px 13px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.tv-controls select option {
+  color: #111;
+}
+
+.tv-toggle-stories {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  padding: 0 6px;
+  cursor: pointer;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 960px) {
+  .tv-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+  .tv-sidebar {
+    flex-direction: row;
+    align-items: center;
+    padding: 14px;
+  }
+  .tv-couple-card {
+    display: none;
+  }
+}
