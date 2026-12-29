@@ -83,6 +83,7 @@ export default async function handler(req, res) {
       if (action === 'create') {
         const {
           name,
+          relation,
           caption,
           type,
           storageUrl,
@@ -90,6 +91,9 @@ export default async function handler(req, res) {
           filter,
           songUrl,
           songTitle,
+          songStart,
+          frame,
+          stickers,
           tag,
         } = body;
 
@@ -97,18 +101,31 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: 'Valid storageUrl is required' });
         }
 
+        const cleanStickers = Array.isArray(stickers)
+          ? stickers.slice(0, 8).map((s) => ({
+              text: String(s && s.text || '').trim().slice(0, 60),
+              x: Math.min(92, Math.max(8, Number(s && s.x) || 50)),
+              y: Math.min(88, Math.max(12, Number(s && s.y) || 50)),
+              style: String(s && s.style || 'pill').slice(0, 20),
+            })).filter((s) => s.text)
+          : [];
+
         const newItem = {
           id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
           name: String(name || 'Anonymous Guest').trim().slice(0, 50) || 'Anonymous Guest',
+          relation: String(relation || 'Guest').trim().slice(0, 40) || 'Guest',
           caption: String(caption || '').trim().slice(0, 200),
           type: type === 'video' ? 'video' : 'image',
           storageUrl,
           ts: Date.now(),
           likes: 0,
           isStory: Boolean(isStory),
-          filter: String(filter || '').slice(0, 120),
-          songUrl: String(songUrl || '').slice(0, 300),
+          filter: String(filter || '').slice(0, 160),
+          songUrl: String(songUrl || '').slice(0, 400),
           songTitle: String(songTitle || '').slice(0, 120),
+          songStart: Math.min(600, Math.max(0, Math.round(Number(songStart) || 0))),
+          frame: String(frame || 'none').slice(0, 30),
+          stickers: cleanStickers,
           tag: String(tag || '').slice(0, 50),
         };
 

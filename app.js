@@ -20,7 +20,36 @@
     accountNumber: '',
     registryUrl: '',
     giftNote: 'Your presence is the greatest gift of all. If you wish to bless us with a digital Salam Kaut, you may scan the DuitNow QR below.',
+    customSongs: [],
+    ambientMusicUrl: 'https://archive.org/download/JhePlalist/A%20Thousand%20Years%20-%20Christina%20Perri.mp3',
+    ambientMusicTitle: 'A Thousand Years - Christina Perri',
   };
+
+  const BUILTIN_SONGS = [
+    { category: 'Romantic Pop', title: 'A Thousand Years - Christina Perri 🎤', url: 'https://archive.org/download/JhePlalist/A%20Thousand%20Years%20-%20Christina%20Perri.mp3' },
+    { category: 'Romantic Pop', title: 'Perfect - Ed Sheeran 🎤', url: 'https://archive.org/download/fave2/Ed%20Sheeran%20-%20Perfect.mp3' },
+    { category: 'Romantic Pop', title: 'All of Me - John Legend 🎤', url: 'https://archive.org/download/JhePlalist/All%20of%20Me%20-%20John%20Legend.mp3' },
+    { category: 'Romantic Pop', title: "Can't Help Falling in Love - Elvis Presley 🎻", url: 'https://archive.org/download/CantHelpFallingInLoveElvisPresley/Can%27t%20Help%20Falling%20in%20Love%20-%20Elvis%20Presley.mp3' },
+    { category: 'Instrumental & Piano', title: 'Canon in D (Wedding Piano) 🎹', url: 'https://archive.org/download/CanonInD_261/Pachelbel-CanonInD.mp3' },
+    { category: 'Instrumental & Piano', title: 'River Flows in You (Piano) 🎹', url: 'https://archive.org/download/YirumaRiverFlowsInYou_201507/Yiruma%20-%20River%20Flows%20in%20You.mp3' },
+    { category: 'Instrumental & Piano', title: 'Clair de Lune - Debussy 🌙', url: 'https://archive.org/download/ClairDeLune_201503/Clair%20de%20Lune.mp3' },
+  ];
+
+  const WEDDING_FRAMES = [
+    { id: 'none', name: 'No Frame' },
+    { id: 'polaroid', name: 'Polaroid 🤍' },
+    { id: 'gold', name: 'Gold Floral ✨' },
+    { id: 'film35', name: '35mm Film 🎞️' },
+    { id: 'songket', name: 'Songket Gold 👑' },
+    { id: 'vogue', name: 'Magazine 📰' },
+  ];
+
+  let selectedFrame = 'none';
+  let selectedSongStart = 0;
+  let storyStickers = [];
+  let ambientAudio = null;
+  let ambientPlaying = false;
+  let pendingPreviewBgUrl = '';
 
   let currentFilter = 'all';
   let currentTagFilter = 'all';
@@ -34,12 +63,44 @@
   let galleryLoaded = false;
   let currentUploadMode = 'gallery';
   let selectedFilter = 'none';
+  let selectedFilterName = 'Normal';
   let previewAudio = null;
   let storyAudio = null;
 
   // Couple Admin state
   let couplePin = sessionStorage.getItem('weddingCouplePin') || '';
   let activeAdminTab = 'media';
+  let adminMediaGroupByRelation = true;
+  let adminMediaRelationFilter = 'all';
+
+  // Canonical Relation Ordering & Labels
+  const RELATION_GROUPS = [
+    { key: 'Family of Bride', label: '👰 Family of Bride' },
+    { key: 'Family of Groom', label: '🤵 Family of Groom' },
+    { key: 'Friend of Bride', label: '💐 Friend of Bride' },
+    { key: 'Friend of Groom', label: '🥂 Friend of Groom' },
+    { key: 'Colleague', label: '💼 Colleague' },
+    { key: 'Guest', label: '🌸 Guests' },
+  ];
+
+  function normalizeRelation(rel) {
+    const clean = String(rel || '').trim();
+    if (!clean) return 'Guest';
+    const match = RELATION_GROUPS.find((g) => g.key.toLowerCase() === clean.toLowerCase());
+    return match ? match.key : clean;
+  }
+
+  function relationRank(rel) {
+    const norm = normalizeRelation(rel);
+    const idx = RELATION_GROUPS.findIndex((g) => g.key === norm);
+    return idx === -1 ? RELATION_GROUPS.length : idx;
+  }
+
+  function relationDisplayLabel(rel) {
+    const norm = normalizeRelation(rel);
+    const found = RELATION_GROUPS.find((g) => g.key === norm);
+    return found ? found.label : `🌸 ${norm}`;
+  }
 
   // Voice Wish state
   let voiceRecorder = null;
@@ -133,7 +194,7 @@
   function saveGuestRelation(rel) {
     if (!rel) return;
     try { localStorage.setItem(GUEST_REL_KEY, rel); } catch { /* ignore */ }
-    ['msg-relation', 'rsvp-relation'].forEach((id) => {
+    ['upload-relation', 'msg-relation', 'rsvp-relation'].forEach((id) => {
       const el = document.getElementById(id);
       if (el && el.value !== rel) el.value = rel;
     });
@@ -152,7 +213,7 @@
         el.addEventListener('blur', () => saveGuestName(el.value));
       }
     });
-    ['msg-relation', 'rsvp-relation'].forEach((id) => {
+    ['upload-relation', 'msg-relation', 'rsvp-relation'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => saveGuestRelation(el.value));
@@ -509,7 +570,7 @@
       updateBtn();
     }
 
-    function compressImage(file, maxPx = 1600, quality = 0.82) {
+    function processImageWithEffects(file, filterCss = 'none', frameId = 'none', maxPx = 1600, quality = 0.85) {
       return new Promise((resolve) => {
         if (!file.type.startsWith('image/') || file.type === 'image/gif') {
           resolve(file);
@@ -520,17 +581,148 @@
         img.onload = () => {
           URL.revokeObjectURL(url);
           let { width, height } = img;
-          if (width <= maxPx && height <= maxPx) {
+          const hasFilter = filterCss && filterCss !== 'none';
+          const hasFrame = frameId && frameId !== 'none';
+          const isDisposable = selectedFilterName === 'Disposable 📷';
+
+          if (!hasFilter && !hasFrame && !isDisposable && width <= maxPx && height <= maxPx) {
             resolve(file);
             return;
           }
-          const ratio = Math.min(maxPx / width, maxPx / height);
-          width = Math.round(width * ratio);
-          height = Math.round(height * ratio);
+
+          if (width > maxPx || height > maxPx) {
+            const ratio = Math.min(maxPx / width, maxPx / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+
           const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          const ctx = canvas.getContext('2d');
+
+          if (frameId === 'polaroid') {
+            const pad = Math.round(Math.min(width, height) * 0.055);
+            const bottomPad = Math.round(Math.min(width, height) * 0.2);
+            canvas.width = width + pad * 2;
+            canvas.height = height + pad + bottomPad;
+            ctx.fillStyle = '#fdfaf5';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            if (hasFilter) ctx.filter = filterCss;
+            ctx.drawImage(img, pad, pad, width, height);
+            ctx.restore();
+            ctx.strokeStyle = 'rgba(201,168,76,0.28)';
+            ctx.lineWidth = Math.max(2, Math.round(pad * 0.06));
+            ctx.strokeRect(pad, pad, width, height);
+            ctx.fillStyle = '#5c2b3e';
+            ctx.font = `italic ${Math.round(bottomPad * 0.34)}px "Cormorant Garamond", Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('Yana & Daniel  ·  03.06.2029', canvas.width / 2, pad + height + Math.round(bottomPad * 0.62));
+          } else if (frameId === 'film35') {
+            const side = Math.round(Math.min(width, height) * 0.11);
+            const tb = Math.round(Math.min(width, height) * 0.045);
+            canvas.width = width + side * 2;
+            canvas.height = height + tb * 2;
+            ctx.fillStyle = '#151214';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            // Sprocket holes
+            const holeW = Math.round(side * 0.45);
+            const holeH = Math.round(holeW * 0.68);
+            const step = Math.round(holeH * 2.1);
+            ctx.fillStyle = '#fdf9f4';
+            for (let y = tb; y < canvas.height - holeH; y += step) {
+              ctx.fillRect(Math.round((side - holeW) / 2), y, holeW, holeH);
+              ctx.fillRect(canvas.width - side + Math.round((side - holeW) / 2), y, holeW, holeH);
+            }
+            ctx.save();
+            if (hasFilter) ctx.filter = filterCss;
+            ctx.drawImage(img, side, tb, width, height);
+            ctx.restore();
+            // Retro amber film date stamp
+            ctx.fillStyle = 'rgba(255, 166, 48, 0.92)';
+            ctx.font = `bold ${Math.max(16, Math.round(height * 0.04))}px monospace`;
+            ctx.textAlign = 'right';
+            ctx.fillText("03 06 '29", side + width - Math.round(width * 0.04), tb + height - Math.round(height * 0.04));
+          } else if (frameId === 'songket') {
+            const pad = Math.round(Math.min(width, height) * 0.06);
+            const bottomPad = Math.round(Math.min(width, height) * 0.13);
+            canvas.width = width + pad * 2;
+            canvas.height = height + pad + bottomPad;
+            ctx.fillStyle = '#4a152c';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            if (hasFilter) ctx.filter = filterCss;
+            ctx.drawImage(img, pad, pad, width, height);
+            ctx.restore();
+            // Royal gold songket double border + corner diamonds
+            ctx.strokeStyle = '#d8b45a';
+            ctx.lineWidth = Math.max(3, Math.round(pad * 0.1));
+            ctx.strokeRect(pad * 0.45, pad * 0.45, canvas.width - pad * 0.9, canvas.height - pad * 0.9);
+            ctx.lineWidth = Math.max(2, Math.round(pad * 0.05));
+            ctx.strokeRect(pad, pad, width, height);
+            ctx.fillStyle = '#f5e2a8';
+            ctx.font = `600 ${Math.round(bottomPad * 0.34)}px "Cormorant Garamond", Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('✦  Selamat Pengantin Baru  ·  Yana & Daniel  ✦', canvas.width / 2, pad + height + Math.round(bottomPad * 0.62));
+          } else {
+            canvas.width = width;
+            canvas.height = height;
+            ctx.save();
+            if (hasFilter) ctx.filter = filterCss;
+            ctx.drawImage(img, 0, 0, width, height);
+            ctx.restore();
+
+            if (frameId === 'gold') {
+              const inset = Math.round(Math.min(width, height) * 0.035);
+              ctx.strokeStyle = 'rgba(229, 193, 108, 0.9)';
+              ctx.lineWidth = Math.max(3, Math.round(inset * 0.12));
+              ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
+              ctx.lineWidth = Math.max(1.5, Math.round(inset * 0.05));
+              ctx.strokeRect(inset * 1.5, inset * 1.5, width - inset * 3, height - inset * 3);
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+              ctx.shadowColor = 'rgba(0,0,0,0.45)';
+              ctx.shadowBlur = 8;
+              ctx.font = `italic ${Math.max(20, Math.round(Math.min(width, height) * 0.048))}px "Cormorant Garamond", Georgia, serif`;
+              ctx.textAlign = 'center';
+              ctx.fillText('Y & D · 03.06.2029', width / 2, height - inset * 2.1);
+              ctx.shadowBlur = 0;
+            } else if (frameId === 'vogue') {
+              const gradTop = ctx.createLinearGradient(0, 0, 0, height * 0.25);
+              gradTop.addColorStop(0, 'rgba(0,0,0,0.55)');
+              gradTop.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = gradTop;
+              ctx.fillRect(0, 0, width, height * 0.25);
+              const gradBot = ctx.createLinearGradient(0, height * 0.78, 0, height);
+              gradBot.addColorStop(0, 'rgba(0,0,0,0)');
+              gradBot.addColorStop(1, 'rgba(0,0,0,0.65)');
+              ctx.fillStyle = gradBot;
+              ctx.fillRect(0, height * 0.78, width, height * 0.22);
+
+              ctx.fillStyle = '#ffffff';
+              ctx.textAlign = 'center';
+              ctx.font = `600 ${Math.round(width * 0.13)}px "Cormorant Garamond", Georgia, serif`;
+              ctx.fillText('VOGUE', width / 2, Math.round(height * 0.14));
+              ctx.font = `500 ${Math.max(12, Math.round(width * 0.028))}px Inter, sans-serif`;
+              ctx.fillStyle = '#f5e8c0';
+              ctx.fillText('THE WEDDING ISSUE  ·  JUNE 03, 2029', width / 2, Math.round(height * 0.18));
+              ctx.fillStyle = '#ffffff';
+              ctx.font = `italic ${Math.max(18, Math.round(width * 0.055))}px "Cormorant Garamond", Georgia, serif`;
+              ctx.fillText('Yana & Daniel', width / 2, Math.round(height * 0.91));
+              ctx.font = `400 ${Math.max(11, Math.round(width * 0.024))}px Inter, sans-serif`;
+              ctx.fillText('JOHOR BAHRU, MALAYSIA', width / 2, Math.round(height * 0.95));
+            }
+          }
+
+          // Disposable camera amber date stamp if selected without 35mm frame
+          if (isDisposable && frameId !== 'film35') {
+            ctx.fillStyle = 'rgba(255, 166, 48, 0.92)';
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 4;
+            ctx.font = `bold ${Math.max(18, Math.round(canvas.height * 0.036))}px monospace`;
+            ctx.textAlign = 'right';
+            ctx.fillText("03 06 '29", canvas.width - Math.round(canvas.width * 0.05), canvas.height - Math.round(canvas.height * 0.05));
+            ctx.shadowBlur = 0;
+          }
+
           canvas.toBlob(
             (blob) => {
               if (!blob) { resolve(file); return; }
@@ -545,13 +737,36 @@
       });
     }
 
+    function refreshUploadPreviewStyles() {
+      document.querySelectorAll('.preview-thumb').forEach((wrap) => {
+        wrap.className = `preview-thumb frame-preview-${selectedFrame}`;
+        const media = wrap.querySelector('img, video');
+        if (media) media.style.filter = selectedFilter === 'none' ? '' : selectedFilter;
+      });
+      updateStoryStickerStageBg();
+    }
+    window.refreshUploadPreviewStyles = refreshUploadPreviewStyles;
+
+    function updateStoryStickerStageBg() {
+      const bg = document.getElementById('story-stage-bg');
+      if (!bg) return;
+      if (pendingFiles.length > 0 && pendingFiles[0].type.startsWith('image/')) {
+        if (pendingPreviewBgUrl) URL.revokeObjectURL(pendingPreviewBgUrl);
+        pendingPreviewBgUrl = URL.createObjectURL(pendingFiles[0]);
+        bg.style.backgroundImage = `url("${pendingPreviewBgUrl}")`;
+        bg.style.filter = selectedFilter === 'none' ? '' : selectedFilter;
+      } else {
+        bg.style.backgroundImage = '';
+      }
+    }
+
     function renderThumb(file) {
       const wrap = document.createElement('div');
-      wrap.className = 'preview-thumb';
+      wrap.className = `preview-thumb frame-preview-${selectedFrame}`;
       const isVideo = file.type.startsWith('video/');
       const media = document.createElement(isVideo ? 'video' : 'img');
       media.src = URL.createObjectURL(file);
-      if (currentUploadMode === 'story' && selectedFilter !== 'none') {
+      if (selectedFilter !== 'none') {
         media.style.filter = selectedFilter;
       }
       if (isVideo) { media.muted = true; media.loop = true; media.play().catch(() => {}); }
@@ -565,6 +780,7 @@
         if (idx > -1) pendingFiles.splice(idx, 1);
         wrap.remove();
         updateBtn();
+        updateStoryStickerStageBg();
       };
 
       if (isVideo) {
@@ -577,6 +793,7 @@
       wrap.appendChild(media);
       wrap.appendChild(rm);
       strip.appendChild(wrap);
+      updateStoryStickerStageBg();
     }
 
     function updateBtn() {
@@ -595,6 +812,9 @@
       const rawName = document.getElementById('guest-name').value.trim();
       if (rawName) saveGuestName(rawName);
       const name = rawName || 'Anonymous Guest';
+      const relationEl = document.getElementById('upload-relation');
+      const relation = (relationEl && relationEl.value) ? relationEl.value : 'Guest';
+      if (relation) saveGuestRelation(relation);
       const caption = document.getElementById('upload-caption').value.trim();
 
       btn.disabled = true;
@@ -603,13 +823,17 @@
       showProgressBar(0);
 
       try {
-        const processedFiles = await Promise.all(pendingFiles.map((f) => compressImage(f)));
+        // Bake selected filter & wedding frame directly into photos via canvas!
+        const processedFiles = await Promise.all(
+          pendingFiles.map((f) => processImageWithEffects(f, selectedFilter, selectedFrame))
+        );
         const isStoryFlag = currentUploadMode === 'story';
-        const filterVal = isStoryFlag ? selectedFilter : '';
         const musicSelect = document.getElementById('music-select');
         const selectedOption = musicSelect ? musicSelect.options[musicSelect.selectedIndex] : null;
         const songUrlVal = isStoryFlag && selectedOption ? selectedOption.value : '';
         const songTitleVal = isStoryFlag && selectedOption ? selectedOption.getAttribute('data-title') || '' : '';
+        const songStartVal = isStoryFlag && songUrlVal ? selectedSongStart : 0;
+        const stickersPayload = isStoryFlag ? storyStickers.map((s) => ({ text: s.text, x: s.x, y: s.y, style: s.style })) : [];
 
         btnTxt.textContent = 'Uploading…';
         let completed = 0;
@@ -618,6 +842,8 @@
         for (let i = 0; i < totalUploads; i++) {
           const file = processedFiles[i];
           const isVideo = file.type.startsWith('video/');
+          // For images, filter is already baked into the canvas pixels; keep CSS filter only for videos!
+          const savedFilterVal = isVideo ? selectedFilter : '';
 
           const blobUrl = await uploadFileToBlob(file, 'wedding-media', {
             clientPayload: { kind: 'media' },
@@ -628,10 +854,11 @@
             extraHeaders: {
               'x-skip-db': 'true',
               'x-guest-name': encodeURIComponent(name),
+              'x-relation': encodeURIComponent(relation),
               'x-caption': encodeURIComponent(caption),
               'x-is-video': isVideo ? 'true' : 'false',
               'x-is-story': isStoryFlag ? 'true' : 'false',
-              'x-filter': encodeURIComponent(filterVal),
+              'x-filter': encodeURIComponent(savedFilterVal),
               'x-song-url': encodeURIComponent(songUrlVal),
               'x-song-title': encodeURIComponent(songTitleVal),
               'x-tag': encodeURIComponent(selectedUploadTag),
@@ -645,13 +872,17 @@
             body: JSON.stringify({
               action: 'create',
               name,
+              relation,
               caption,
               type: isVideo ? 'video' : 'image',
               storageUrl: blobUrl,
               isStory: isStoryFlag,
-              filter: filterVal,
+              filter: savedFilterVal,
               songUrl: songUrlVal,
               songTitle: songTitleVal,
+              songStart: songStartVal,
+              frame: selectedFrame,
+              stickers: stickersPayload,
               tag: selectedUploadTag,
             }),
           });
@@ -664,18 +895,28 @@
           showProgressBar((completed / totalUploads) * 100);
         }
 
-        // Clear upload form (keep remembered guest name!)
+        // Clear upload form (keep remembered guest name & relation!)
         pendingFiles.length = 0;
         strip.innerHTML = '';
         document.getElementById('upload-caption').value = '';
         selectedUploadTag = '';
         document.querySelectorAll('#upload-moment-tags .moment-tag-chip').forEach((c) => c.classList.remove('active'));
         selectedFilter = 'none';
+        selectedFilterName = 'Normal';
+        selectedFrame = 'none';
+        selectedSongStart = 0;
+        storyStickers = [];
+        renderStoryStickerStage();
         if (musicSelect) musicSelect.value = '';
+        const trimRow = document.getElementById('music-trim-row');
+        if (trimRow) trimRow.classList.add('hidden');
+        const trimRange = document.getElementById('music-start-range');
+        if (trimRange) trimRange.value = '0';
+        const trimLbl = document.getElementById('music-start-label');
+        if (trimLbl) trimLbl.textContent = '0:00';
         stopPreviewAudio();
-        document.querySelectorAll('.filter-option-btn').forEach((b, idx) => {
-          b.classList.toggle('active', idx === 0);
-        });
+        document.querySelectorAll('#filters-scroll .filter-option-btn').forEach((b, idx) => b.classList.toggle('active', idx === 0));
+        document.querySelectorAll('#frames-scroll .filter-option-btn').forEach((b, idx) => b.classList.toggle('active', idx === 0));
 
         showToast(isStoryFlag ? '✨ Your story is live!' : '🖼️ Your memory is live on the gallery!');
         hideProgressBar();
@@ -749,13 +990,20 @@
 
     if (currentSearch) {
       list = list.filter((m) => {
-        const hay = `${m.name || ''} ${m.caption || ''} ${m.tag || ''}`.toLowerCase();
+        const hay = `${m.name || ''} ${m.relation || ''} ${m.caption || ''} ${m.tag || ''}`.toLowerCase();
         return hay.includes(currentSearch);
       });
     }
 
     const sorted = [...list];
-    if (currentSort === 'likes') {
+    if (currentSort === 'relation') {
+      sorted.sort((a, b) => {
+        const rDiff = relationRank(a.relation) - relationRank(b.relation);
+        if (rDiff !== 0) return rDiff;
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return (b.ts || 0) - (a.ts || 0);
+      });
+    } else if (currentSort === 'likes') {
       sorted.sort((a, b) => {
         const diff = (b.likes || 0) - (a.likes || 0);
         if (diff !== 0) return diff;
@@ -801,10 +1049,30 @@
       stats.textContent = `${count} ${count === 1 ? 'memory' : 'memories'}`;
     }
 
-    filteredItems.forEach((item, idx) => {
-      const card = createCard(item, idx);
-      grid.appendChild(card);
-    });
+    if (currentSort === 'relation') {
+      let lastRel = null;
+      const counts = {};
+      filteredItems.forEach((it) => {
+        const k = normalizeRelation(it.relation);
+        counts[k] = (counts[k] || 0) + 1;
+      });
+      filteredItems.forEach((item, idx) => {
+        const relKey = normalizeRelation(item.relation);
+        if (relKey !== lastRel) {
+          lastRel = relKey;
+          const header = document.createElement('div');
+          header.className = 'gallery-relation-divider';
+          header.innerHTML = `<span>${escHtml(relationDisplayLabel(relKey))}</span><span class="rel-count">${counts[relKey]} ${counts[relKey] === 1 ? 'memory' : 'memories'}</span>`;
+          grid.appendChild(header);
+        }
+        grid.appendChild(createCard(item, idx));
+      });
+    } else {
+      filteredItems.forEach((item, idx) => {
+        const card = createCard(item, idx);
+        grid.appendChild(card);
+      });
+    }
   }
 
   function createCard(item, idx) {
@@ -844,7 +1112,7 @@
           <div class="author-avatar">${initials(item.name)}</div>
           <div class="author-info">
             <span class="author-name">${escHtml(item.name)}</span>
-            <span class="card-time">${fmtDate(item.ts)}</span>
+            <span class="card-time">${item.relation && item.relation !== 'Guest' ? `${escHtml(item.relation)} · ` : ''}${fmtDate(item.ts)}</span>
           </div>
         </div>
         ${item.caption ? `<p class="card-caption">${escHtml(item.caption)}</p>` : ''}
@@ -1274,6 +1542,9 @@
     setVal('admin-account-number', s.accountNumber);
     setVal('admin-registry-url', s.registryUrl);
     setVal('admin-gift-note', s.giftNote);
+
+    renderMusicSelectOptions();
+    renderAdminSongs();
   }
 
   function openGiftModal() {
@@ -1485,69 +1756,109 @@
     document.getElementById('admin-panel').classList.add('hidden');
   }
 
+  function createAdminMediaRow(item) {
+    const row = document.createElement('div');
+    row.className = 'admin-item-row';
+    const thumb =
+      item.type === 'video'
+        ? `<video src="${escHtml(item.storageUrl)}" muted preload="metadata"></video>`
+        : `<img src="${escHtml(item.storageUrl)}" loading="lazy" alt="" />`;
+    const relLabel = normalizeRelation(item.relation);
+    row.innerHTML = `
+      <div class="admin-thumb">${thumb}</div>
+      <div class="admin-item-info">
+        <div class="admin-item-title">
+          <strong>${escHtml(item.name)}</strong>
+          <span class="admin-pill pill-rel">${escHtml(relLabel)}</span>
+          ${item.isStory ? '<span class="admin-pill pill-story">Story</span>' : '<span class="admin-pill">Gallery</span>'}
+          ${item.tag ? `<span class="admin-pill pill-tag">${escHtml(item.tag)}</span>` : ''}
+          ${item.pinned ? '<span class="admin-pill pill-pin">📌 Pinned</span>' : ''}
+        </div>
+        <div class="admin-item-sub">${escHtml(item.caption || 'No caption')} · ❤️ ${item.likes || 0} · ${fmtDate(item.ts)}</div>
+      </div>
+      <div class="admin-item-actions">
+        <button type="button" class="btn-admin-act btn-pin" title="${item.pinned ? 'Unpin' : 'Pin to top'}">${item.pinned ? 'Unpin' : '📌 Pin'}</button>
+        <button type="button" class="btn-admin-act btn-del" title="Delete permanently">🗑️</button>
+      </div>`;
+
+    row.querySelector('.btn-pin').addEventListener('click', async () => {
+      const action = item.pinned ? 'unpin' : 'pin';
+      const res = await fetch('/api/media', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-couple-pin': couplePin },
+        body: JSON.stringify({ action, id: item.id }),
+      });
+      if (res.ok) {
+        showToast(action === 'pin' ? '📌 Pinned to top!' : 'Unpinned');
+        await fetchMedia();
+      } else {
+        showToast('❌ Action failed');
+      }
+    });
+
+    row.querySelector('.btn-del').addEventListener('click', async () => {
+      if (!confirm(`Delete this ${item.type} by ${item.name}? This cannot be undone.`)) return;
+      const res = await fetch('/api/media', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-couple-pin': couplePin },
+        body: JSON.stringify({ action: 'delete', id: item.id, storageUrl: item.storageUrl }),
+      });
+      if (res.ok) {
+        showToast('🗑️ Deleted memory');
+        await fetchMedia();
+      } else {
+        showToast('❌ Could not delete');
+      }
+    });
+
+    return row;
+  }
+
   function renderAdminMedia() {
     const list = document.getElementById('admin-media-list');
     if (!list) return;
-    if (!mediaItems.length) {
-      list.innerHTML = '<p class="admin-empty">No photos or stories uploaded yet.</p>';
+
+    let items = [...mediaItems];
+    if (adminMediaRelationFilter !== 'all') {
+      items = items.filter((m) => normalizeRelation(m.relation) === adminMediaRelationFilter);
+    }
+
+    if (!items.length) {
+      list.innerHTML = '<p class="admin-empty">No photos or stories match this relation yet.</p>';
       return;
     }
+
     list.innerHTML = '';
-    mediaItems.forEach((item) => {
-      const row = document.createElement('div');
-      row.className = 'admin-item-row';
-      const thumb =
-        item.type === 'video'
-          ? `<video src="${escHtml(item.storageUrl)}" muted preload="metadata"></video>`
-          : `<img src="${escHtml(item.storageUrl)}" loading="lazy" alt="" />`;
-      row.innerHTML = `
-        <div class="admin-thumb">${thumb}</div>
-        <div class="admin-item-info">
-          <div class="admin-item-title">
-            <strong>${escHtml(item.name)}</strong>
-            ${item.isStory ? '<span class="admin-pill pill-story">Story</span>' : '<span class="admin-pill">Gallery</span>'}
-            ${item.tag ? `<span class="admin-pill pill-tag">${escHtml(item.tag)}</span>` : ''}
-            ${item.pinned ? '<span class="admin-pill pill-pin">📌 Pinned</span>' : ''}
-          </div>
-          <div class="admin-item-sub">${escHtml(item.caption || 'No caption')} · ❤️ ${item.likes || 0} · ${fmtDate(item.ts)}</div>
-        </div>
-        <div class="admin-item-actions">
-          <button type="button" class="btn-admin-act btn-pin" title="${item.pinned ? 'Unpin' : 'Pin to top'}">${item.pinned ? 'Unpin' : '📌 Pin'}</button>
-          <button type="button" class="btn-admin-act btn-del" title="Delete permanently">🗑️</button>
-        </div>`;
 
-      row.querySelector('.btn-pin').addEventListener('click', async () => {
-        const action = item.pinned ? 'unpin' : 'pin';
-        const res = await fetch('/api/media', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-couple-pin': couplePin },
-          body: JSON.stringify({ action, id: item.id }),
-        });
-        if (res.ok) {
-          showToast(action === 'pin' ? '📌 Pinned to top!' : 'Unpinned');
-          await fetchMedia();
-        } else {
-          showToast('❌ Action failed');
-        }
+    if (adminMediaGroupByRelation) {
+      // Auto-sort by relation group order, then pinned, then newest
+      items.sort((a, b) => {
+        const rDiff = relationRank(a.relation) - relationRank(b.relation);
+        if (rDiff !== 0) return rDiff;
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return (b.ts || 0) - (a.ts || 0);
       });
 
-      row.querySelector('.btn-del').addEventListener('click', async () => {
-        if (!confirm(`Delete this ${item.type} by ${item.name}? This cannot be undone.`)) return;
-        const res = await fetch('/api/media', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-couple-pin': couplePin },
-          body: JSON.stringify({ action: 'delete', id: item.id, storageUrl: item.storageUrl }),
-        });
-        if (res.ok) {
-          showToast('🗑️ Deleted memory');
-          await fetchMedia();
-        } else {
-          showToast('❌ Could not delete');
-        }
+      const grouped = new Map();
+      items.forEach((item) => {
+        const key = normalizeRelation(item.relation);
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(item);
       });
 
-      list.appendChild(row);
-    });
+      for (const [relKey, groupItems] of grouped.entries()) {
+        const groupHeader = document.createElement('div');
+        groupHeader.className = 'admin-relation-group-header';
+        groupHeader.innerHTML = `
+          <span>${escHtml(relationDisplayLabel(relKey))}</span>
+          <span class="admin-group-count">${groupItems.length} ${groupItems.length === 1 ? 'item' : 'items'}</span>`;
+        list.appendChild(groupHeader);
+
+        groupItems.forEach((item) => list.appendChild(createAdminMediaRow(item)));
+      }
+    } else {
+      items.forEach((item) => list.appendChild(createAdminMediaRow(item)));
+    }
   }
 
   function renderAdminWishes() {
@@ -1709,7 +2020,8 @@
               ? extFromUrl
               : item.type === 'video' ? 'mp4' : 'jpg';
             const folder = item.isStory ? 'stories' : item.type === 'video' ? 'videos' : 'photos';
-            const fname = `${folder}/${safeFilename(item.name)}-${item.id}.${ext}`;
+            const relFolder = safeFilename(normalizeRelation(item.relation));
+            const fname = `${folder}/${relFolder}/${safeFilename(item.name)}-${item.id}.${ext}`;
             zip.file(fname, blob);
           }
         } catch (e) {
@@ -1942,18 +2254,288 @@
       }
     });
 
+    // Admin media relation grouping toggle & filter
+    const byRelBtn = document.getElementById('admin-media-by-relation');
+    const chronoBtn = document.getElementById('admin-media-chronological');
+    const relFilterSel = document.getElementById('admin-relation-filter');
+
+    if (byRelBtn && chronoBtn) {
+      byRelBtn.addEventListener('click', () => {
+        adminMediaGroupByRelation = true;
+        byRelBtn.classList.add('active');
+        chronoBtn.classList.remove('active');
+        renderAdminMedia();
+      });
+      chronoBtn.addEventListener('click', () => {
+        adminMediaGroupByRelation = false;
+        chronoBtn.classList.add('active');
+        byRelBtn.classList.remove('active');
+        renderAdminMedia();
+      });
+    }
+    if (relFilterSel) {
+      relFilterSel.addEventListener('change', () => {
+        adminMediaRelationFilter = relFilterSel.value;
+        renderAdminMedia();
+      });
+    }
+
     // Export actions
     document.getElementById('btn-download-zip').addEventListener('click', downloadAllMemoriesZip);
     document.getElementById('btn-export-guestbook').addEventListener('click', exportPrintableGuestbook);
     document.getElementById('btn-export-json').addEventListener('click', exportJsonBackup);
+
+    // Couple Custom Songs Upload & Ambient Music Settings
+    const uploadSongBtn = document.getElementById('admin-upload-song-btn');
+    if (uploadSongBtn) {
+      uploadSongBtn.addEventListener('click', async () => {
+        const fileInput = document.getElementById('admin-song-file');
+        const titleInput = document.getElementById('admin-song-title');
+        const catSelect = document.getElementById('admin-song-category');
+        const file = fileInput.files && fileInput.files[0];
+        const title = titleInput.value.trim();
+
+        if (!file) { showToast('Choose an MP3 / audio file first 🎵'); return; }
+        if (!title) { showToast('Enter a song title & artist'); return; }
+
+        uploadSongBtn.disabled = true;
+        uploadSongBtn.textContent = 'Uploading…';
+        try {
+          const url = await uploadFileToBlob(file, 'wedding-songs', {
+            clientPayload: { kind: 'song', pin: couplePin },
+            extraHeaders: { 'x-couple-pin': couplePin },
+          });
+          const res = await fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-couple-pin': couplePin },
+            body: JSON.stringify({
+              action: 'add_song',
+              title,
+              category: catSelect.value || 'Couple Picks',
+              url,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not save track');
+          siteSettings = data.settings;
+          titleInput.value = '';
+          fileInput.value = '';
+          applySiteSettingsToUI();
+          showToast('🎵 Track added to Wedding Playlist!');
+        } catch (err) {
+          showToast('❌ ' + (err.message || 'Song upload failed'));
+        } finally {
+          uploadSongBtn.disabled = false;
+          uploadSongBtn.textContent = '⬆️ Upload Track';
+        }
+      });
+    }
+
+    const saveAmbientBtn = document.getElementById('admin-save-ambient-btn');
+    if (saveAmbientBtn) {
+      saveAmbientBtn.addEventListener('click', async () => {
+        const sel = document.getElementById('admin-ambient-select');
+        const opt = sel.options[sel.selectedIndex];
+        saveAmbientBtn.disabled = true;
+        saveAmbientBtn.textContent = 'Saving…';
+        try {
+          const res = await fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-couple-pin': couplePin },
+            body: JSON.stringify({
+              action: 'save_ambient',
+              ambientMusicUrl: opt ? opt.value : '',
+              ambientMusicTitle: opt ? opt.textContent : '',
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not save ambient music');
+          siteSettings = data.settings;
+          if (ambientAudio) {
+            ambientAudio.pause();
+            ambientAudio = null;
+            ambientPlaying = false;
+            updateAmbientFabUI();
+          }
+          showToast('✨ Ambient soundtrack updated!');
+        } catch (err) {
+          showToast('❌ ' + err.message);
+        } finally {
+          saveAmbientBtn.disabled = false;
+          saveAmbientBtn.textContent = '💾 Save';
+        }
+      });
+    }
+  }
+
+  function getAllSongsCatalog() {
+    const custom = Array.isArray(siteSettings.customSongs) ? siteSettings.customSongs : [];
+    return [
+      ...custom.map((s) => ({ ...s, isCustom: true })),
+      ...BUILTIN_SONGS.map((s) => ({ ...s, isCustom: false })),
+    ];
+  }
+
+  function renderMusicSelectOptions() {
+    const musicSelect = document.getElementById('music-select');
+    const ambientSelect = document.getElementById('admin-ambient-select');
+    const catalog = getAllSongsCatalog();
+
+    // Group by category
+    const groups = new Map();
+    catalog.forEach((song) => {
+      const cat = song.isCustom ? `💖 ${song.category || 'Couple Picks'}` : song.category;
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push(song);
+    });
+
+    if (musicSelect) {
+      const prevVal = musicSelect.value;
+      musicSelect.innerHTML = '<option value="" data-title="">— No Music —</option>';
+      for (const [cat, tracks] of groups.entries()) {
+        const og = document.createElement('optgroup');
+        og.label = cat;
+        tracks.forEach((t) => {
+          const opt = document.createElement('option');
+          opt.value = t.url;
+          opt.setAttribute('data-title', t.title);
+          opt.textContent = t.title;
+          og.appendChild(opt);
+        });
+        musicSelect.appendChild(og);
+      }
+      if (prevVal) musicSelect.value = prevVal;
+    }
+
+    if (ambientSelect) {
+      ambientSelect.innerHTML = '<option value="">— Disabled —</option>';
+      for (const [cat, tracks] of groups.entries()) {
+        const og = document.createElement('optgroup');
+        og.label = cat;
+        tracks.forEach((t) => {
+          const opt = document.createElement('option');
+          opt.value = t.url;
+          opt.textContent = t.title;
+          og.appendChild(opt);
+        });
+        ambientSelect.appendChild(og);
+      }
+      if (siteSettings.ambientMusicUrl) {
+        ambientSelect.value = siteSettings.ambientMusicUrl;
+      }
+    }
+  }
+
+  function renderAdminSongs() {
+    const list = document.getElementById('admin-songs-list');
+    if (!list) return;
+    const custom = Array.isArray(siteSettings.customSongs) ? siteSettings.customSongs : [];
+    if (!custom.length) {
+      list.innerHTML = '<p class="admin-empty">No custom tracks uploaded yet. Upload your favorite Malay or romantic MP3s above!</p>';
+      return;
+    }
+    list.innerHTML = '';
+    custom.forEach((song) => {
+      const row = document.createElement('div');
+      row.className = 'admin-item-row';
+      row.innerHTML = `
+        <div class="admin-item-info">
+          <div class="admin-item-title">
+            <strong>🎵 ${escHtml(song.title)}</strong>
+            <span class="admin-pill pill-story">${escHtml(song.category || 'Couple Picks')}</span>
+          </div>
+          <audio controls preload="none" src="${escHtml(song.url)}" style="width:100%;height:32px;margin-top:6px;"></audio>
+        </div>
+        <div class="admin-item-actions">
+          <button type="button" class="btn-admin-act btn-del">🗑️</button>
+        </div>`;
+
+      row.querySelector('.btn-del').addEventListener('click', async () => {
+        if (!confirm(`Remove "${song.title}" from the wedding playlist?`)) return;
+        const res = await fetch('/api/admin', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-couple-pin': couplePin },
+          body: JSON.stringify({ action: 'delete_song', id: song.id }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          siteSettings = data.settings;
+          applySiteSettingsToUI();
+          showToast('🗑️ Track removed');
+        }
+      });
+
+      list.appendChild(row);
+    });
   }
 
   /* ════════════════════════════════════════
-     CAMERA LOGIC
+     AMBIENT BACKGROUND MUSIC FAB
+  ════════════════════════════════════════ */
+  function updateAmbientFabUI() {
+    const fab = document.getElementById('ambient-music-fab');
+    const icon = document.getElementById('ambient-fab-icon');
+    const label = document.getElementById('ambient-fab-label');
+    if (!fab) return;
+    fab.classList.toggle('playing', ambientPlaying);
+    if (icon) icon.textContent = ambientPlaying ? '🔊' : '🎵';
+    if (label) label.textContent = ambientPlaying ? 'Playing' : 'Music';
+  }
+
+  function pauseAmbientForForegroundAudio() {
+    if (ambientPlaying && ambientAudio) {
+      ambientAudio.pause();
+      ambientPlaying = false;
+      updateAmbientFabUI();
+    }
+  }
+
+  function initAmbientMusic() {
+    const fab = document.getElementById('ambient-music-fab');
+    if (!fab) return;
+
+    fab.addEventListener('click', () => {
+      const url = siteSettings.ambientMusicUrl;
+      if (!url) {
+        showToast('🎵 Ambient music is disabled by the couple');
+        return;
+      }
+
+      if (ambientPlaying && ambientAudio) {
+        ambientAudio.pause();
+        ambientPlaying = false;
+        updateAmbientFabUI();
+        return;
+      }
+
+      if (!ambientAudio || ambientAudio.src !== url) {
+        if (ambientAudio) ambientAudio.pause();
+        ambientAudio = new Audio(url);
+        ambientAudio.loop = true;
+        ambientAudio.volume = 0.36;
+      }
+
+      ambientAudio.play().then(() => {
+        ambientPlaying = true;
+        updateAmbientFabUI();
+        showToast(`🎵 Playing: ${siteSettings.ambientMusicTitle || 'Wedding Soundtrack'}`);
+      }).catch(() => {
+        showToast('⚠️ Could not start audio — tap again');
+      });
+    });
+  }
+
+  /* ════════════════════════════════════════
+     CAMERA LOGIC (LIVE FILTERS · FRAMES · 3s SELF-TIMER · PHOTO BOOTH 3-SHOT)
   ════════════════════════════════════════ */
   let cameraStream = null;
   let cameraFacingMode = 'user';
-  let cameraMode = 'photo';
+  let cameraMode = 'photo'; // 'photo' | 'booth' | 'video'
+  let cameraTimerSeconds = 0; // 0 or 3
+  let cameraActiveFilter = 'none';
+  let cameraActiveFilterName = 'Normal';
+  let cameraActiveFrame = 'none';
+  let cameraBusy = false;
   let mediaRecorder = null;
   let recordedChunks = [];
   let recordingInterval = null;
@@ -1965,17 +2547,70 @@
     const closeBtn = document.getElementById('camera-close');
     const video = document.getElementById('camera-video');
     const flipBtn = document.getElementById('camera-flip-btn');
+    const timerBtn = document.getElementById('camera-timer-btn');
     const captureBtn = document.getElementById('camera-capture-btn');
     const retryBtn = document.getElementById('camera-retry-btn');
     const useBtn = document.getElementById('camera-use-btn');
     const photoModeBtn = document.getElementById('mode-btn-photo');
+    const boothModeBtn = document.getElementById('mode-btn-booth');
     const videoModeBtn = document.getElementById('mode-btn-video');
     const previewContainer = document.getElementById('camera-preview-container');
     const previewImg = document.getElementById('camera-preview-img');
     const previewVid = document.getElementById('camera-preview-vid');
     const recIndicator = document.getElementById('camera-recording-indicator');
     const timerLabel = document.getElementById('recording-timer');
+    const countdownEl = document.getElementById('camera-countdown');
+    const flashEl = document.getElementById('camera-flash');
+    const boothStatusEl = document.getElementById('camera-booth-status');
+    const frameOverlayEl = document.getElementById('camera-frame-overlay');
+    const camFiltersScroll = document.getElementById('camera-filters-scroll');
+    const camFramesScroll = document.getElementById('camera-frames-scroll');
+    const effectsBar = document.getElementById('camera-effects-bar');
     let capturedFile = null;
+
+    // Populate live camera filter strip & frame strip
+    if (camFiltersScroll) {
+      camFiltersScroll.innerHTML = '';
+      STYLED_FILTERS.forEach((f, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `cam-chip ${idx === 0 ? 'active' : ''}`;
+        b.textContent = f.name;
+        b.addEventListener('click', () => {
+          camFiltersScroll.querySelectorAll('.cam-chip').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          cameraActiveFilter = f.css;
+          cameraActiveFilterName = f.name;
+          video.style.filter = f.css === 'none' ? '' : f.css;
+        });
+        camFiltersScroll.appendChild(b);
+      });
+    }
+
+    if (camFramesScroll) {
+      camFramesScroll.innerHTML = '';
+      WEDDING_FRAMES.forEach((fr, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `cam-chip cam-frame-chip ${idx === 0 ? 'active' : ''}`;
+        b.textContent = fr.name;
+        b.addEventListener('click', () => {
+          camFramesScroll.querySelectorAll('.cam-chip').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          cameraActiveFrame = fr.id;
+          frameOverlayEl.className = `camera-frame-overlay cam-ov-${fr.id}`;
+        });
+        camFramesScroll.appendChild(b);
+      });
+    }
+
+    if (timerBtn) {
+      timerBtn.addEventListener('click', () => {
+        cameraTimerSeconds = cameraTimerSeconds === 0 ? 3 : 0;
+        timerBtn.textContent = cameraTimerSeconds ? `⏱️ ${cameraTimerSeconds}s` : '⏱️ Off';
+        timerBtn.classList.toggle('active', cameraTimerSeconds > 0);
+      });
+    }
 
     trigger.addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -1988,6 +2623,7 @@
     document.getElementById('camera-backdrop').addEventListener('click', stopCameraAndClose);
 
     function stopCameraAndClose() {
+      cameraBusy = false;
       stopCamera();
       modal.setAttribute('hidden', '');
       document.body.style.overflow = '';
@@ -2003,6 +2639,7 @@
         };
         cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
         video.srcObject = cameraStream;
+        video.style.filter = cameraActiveFilter === 'none' ? '' : cameraActiveFilter;
         video.play().catch(() => {});
         video.hidden = false;
       } catch (err) {
@@ -2026,6 +2663,7 @@
 
     function resetCameraUI() {
       capturedFile = null;
+      cameraBusy = false;
       previewContainer.hidden = true;
       previewImg.hidden = true;
       previewVid.hidden = true;
@@ -2035,36 +2673,73 @@
       retryBtn.hidden = true;
       useBtn.hidden = true;
       flipBtn.hidden = false;
+      if (timerBtn) timerBtn.hidden = cameraMode === 'video';
+      if (effectsBar) effectsBar.classList.toggle('hidden', cameraMode === 'video');
+      if (countdownEl) countdownEl.classList.add('hidden');
+      if (boothStatusEl) boothStatusEl.classList.add('hidden');
       recIndicator.hidden = true;
       document.querySelector('.camera-container').classList.remove('recording');
     }
 
+    function setCameraMode(mode) {
+      if (mediaRecorder && mediaRecorder.state === 'recording') return;
+      if (cameraBusy) return;
+      cameraMode = mode;
+      photoModeBtn.classList.toggle('active', mode === 'photo');
+      if (boothModeBtn) boothModeBtn.classList.toggle('active', mode === 'booth');
+      videoModeBtn.classList.toggle('active', mode === 'video');
+      resetCameraUI();
+      startCamera();
+    }
+
     flipBtn.addEventListener('click', async () => {
+      if (cameraBusy) return;
       cameraFacingMode = cameraFacingMode === 'user' ? 'environment' : 'user';
       await startCamera();
     });
 
-    photoModeBtn.addEventListener('click', () => {
-      if (mediaRecorder && mediaRecorder.state === 'recording') return;
-      cameraMode = 'photo';
-      photoModeBtn.classList.add('active');
-      videoModeBtn.classList.remove('active');
-      resetCameraUI();
-      startCamera();
-    });
+    photoModeBtn.addEventListener('click', () => setCameraMode('photo'));
+    if (boothModeBtn) boothModeBtn.addEventListener('click', () => setCameraMode('booth'));
+    videoModeBtn.addEventListener('click', () => setCameraMode('video'));
 
-    videoModeBtn.addEventListener('click', () => {
-      if (mediaRecorder && mediaRecorder.state === 'recording') return;
-      cameraMode = 'video';
-      videoModeBtn.classList.add('active');
-      photoModeBtn.classList.remove('active');
-      resetCameraUI();
-      startCamera();
-    });
+    function runCountdown(seconds) {
+      return new Promise((resolve) => {
+        if (!seconds || seconds <= 0) { resolve(); return; }
+        let rem = seconds;
+        countdownEl.textContent = String(rem);
+        countdownEl.classList.remove('hidden');
+        const iv = setInterval(() => {
+          rem--;
+          if (rem <= 0) {
+            clearInterval(iv);
+            countdownEl.classList.add('hidden');
+            resolve();
+          } else {
+            countdownEl.textContent = String(rem);
+          }
+        }, 850);
+      });
+    }
 
-    captureBtn.addEventListener('click', () => {
+    function triggerFlash() {
+      if (!flashEl) return;
+      flashEl.classList.remove('flash-now');
+      flashEl.offsetWidth;
+      flashEl.classList.add('flash-now');
+    }
+
+    captureBtn.addEventListener('click', async () => {
+      if (cameraBusy) return;
       if (cameraMode === 'photo') {
-        snapPhoto();
+        cameraBusy = true;
+        if (cameraTimerSeconds > 0) await runCountdown(cameraTimerSeconds);
+        triggerFlash();
+        await snapPhoto();
+        cameraBusy = false;
+      } else if (cameraMode === 'booth') {
+        cameraBusy = true;
+        await runPhotoBoothStrip();
+        cameraBusy = false;
       } else if (mediaRecorder && mediaRecorder.state === 'recording') {
         stopVideoRecording();
       } else {
@@ -2081,40 +2756,226 @@
       if (capturedFile) {
         if (window.addCapturedFile) {
           window.addCapturedFile(capturedFile);
-          showToast('📸 Added captured media!');
+          showToast(cameraMode === 'booth' ? '🎞️ Photo Booth strip added!' : '📸 Added captured media!');
         }
         stopCameraAndClose();
       }
     });
 
-    function snapPhoto() {
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
-      const ctx = canvas.getContext('2d');
+    function captureVideoFrameCanvas() {
+      const c = document.createElement('canvas');
+      c.width = video.videoWidth || 720;
+      c.height = video.videoHeight || 960;
+      const ctx = c.getContext('2d');
+      ctx.save();
+      if (cameraActiveFilter && cameraActiveFilter !== 'none') {
+        ctx.filter = cameraActiveFilter;
+      }
       if (cameraFacingMode === 'user') {
-        ctx.translate(canvas.width, 0);
+        ctx.translate(c.width, 0);
         ctx.scale(-1, 1);
       }
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(
-        (blob) => {
-          const file = new File([blob], `snap-${Date.now()}.jpg`, { type: 'image/jpeg' });
-          capturedFile = file;
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+      ctx.restore();
+      return c;
+    }
 
-          previewImg.src = URL.createObjectURL(blob);
-          previewImg.hidden = false;
-          previewContainer.hidden = false;
-          video.hidden = true;
+    function drawFrameOntoCanvas(sourceCanvas, frameId, isDisposable) {
+      const width = sourceCanvas.width;
+      const height = sourceCanvas.height;
+      const out = document.createElement('canvas');
+      const ctx = out.getContext('2d');
 
-          captureBtn.hidden = true;
-          retryBtn.hidden = false;
-          useBtn.hidden = false;
-          flipBtn.hidden = true;
-        },
-        'image/jpeg',
-        0.9
-      );
+      if (frameId === 'polaroid') {
+        const pad = Math.round(Math.min(width, height) * 0.055);
+        const bottomPad = Math.round(Math.min(width, height) * 0.2);
+        out.width = width + pad * 2;
+        out.height = height + pad + bottomPad;
+        ctx.fillStyle = '#fdfaf5';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(sourceCanvas, pad, pad);
+        ctx.fillStyle = '#5c2b3e';
+        ctx.font = `italic ${Math.round(bottomPad * 0.34)}px "Cormorant Garamond", Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('Yana & Daniel  ·  03.06.2029', out.width / 2, pad + height + Math.round(bottomPad * 0.62));
+      } else if (frameId === 'film35') {
+        const side = Math.round(Math.min(width, height) * 0.11);
+        const tb = Math.round(Math.min(width, height) * 0.045);
+        out.width = width + side * 2;
+        out.height = height + tb * 2;
+        ctx.fillStyle = '#151214';
+        ctx.fillRect(0, 0, out.width, out.height);
+        const holeW = Math.round(side * 0.45);
+        const holeH = Math.round(holeW * 0.68);
+        const step = Math.round(holeH * 2.1);
+        ctx.fillStyle = '#fdf9f4';
+        for (let y = tb; y < out.height - holeH; y += step) {
+          ctx.fillRect(Math.round((side - holeW) / 2), y, holeW, holeH);
+          ctx.fillRect(out.width - side + Math.round((side - holeW) / 2), y, holeW, holeH);
+        }
+        ctx.drawImage(sourceCanvas, side, tb);
+        ctx.fillStyle = 'rgba(255, 166, 48, 0.92)';
+        ctx.font = `bold ${Math.max(16, Math.round(height * 0.04))}px monospace`;
+        ctx.textAlign = 'right';
+        ctx.fillText("03 06 '29", side + width - Math.round(width * 0.04), tb + height - Math.round(height * 0.04));
+      } else if (frameId === 'songket') {
+        const pad = Math.round(Math.min(width, height) * 0.06);
+        const bottomPad = Math.round(Math.min(width, height) * 0.13);
+        out.width = width + pad * 2;
+        out.height = height + pad + bottomPad;
+        ctx.fillStyle = '#4a152c';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(sourceCanvas, pad, pad);
+        ctx.strokeStyle = '#d8b45a';
+        ctx.lineWidth = Math.max(3, Math.round(pad * 0.1));
+        ctx.strokeRect(pad * 0.45, pad * 0.45, out.width - pad * 0.9, out.height - pad * 0.9);
+        ctx.fillStyle = '#f5e2a8';
+        ctx.font = `600 ${Math.round(bottomPad * 0.34)}px "Cormorant Garamond", Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('✦  Selamat Pengantin Baru  ·  Yana & Daniel  ✦', out.width / 2, pad + height + Math.round(bottomPad * 0.62));
+      } else {
+        out.width = width;
+        out.height = height;
+        ctx.drawImage(sourceCanvas, 0, 0);
+        if (frameId === 'gold') {
+          const inset = Math.round(Math.min(width, height) * 0.035);
+          ctx.strokeStyle = 'rgba(229, 193, 108, 0.92)';
+          ctx.lineWidth = Math.max(3, Math.round(inset * 0.12));
+          ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
+          ctx.fillStyle = '#fff';
+          ctx.font = `italic ${Math.max(20, Math.round(Math.min(width, height) * 0.048))}px "Cormorant Garamond", Georgia, serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText('Y & D · 03.06.2029', width / 2, height - inset * 2.1);
+        } else if (frameId === 'vogue') {
+          ctx.fillStyle = '#fff';
+          ctx.textAlign = 'center';
+          ctx.font = `600 ${Math.round(width * 0.13)}px "Cormorant Garamond", Georgia, serif`;
+          ctx.fillText('VOGUE', width / 2, Math.round(height * 0.14));
+          ctx.font = `italic ${Math.max(18, Math.round(width * 0.055))}px "Cormorant Garamond", Georgia, serif`;
+          ctx.fillText('Yana & Daniel', width / 2, Math.round(height * 0.92));
+        }
+      }
+
+      if (isDisposable && frameId !== 'film35') {
+        ctx.fillStyle = 'rgba(255, 166, 48, 0.92)';
+        ctx.font = `bold ${Math.max(18, Math.round(out.height * 0.036))}px monospace`;
+        ctx.textAlign = 'right';
+        ctx.fillText("03 06 '29", out.width - Math.round(out.width * 0.05), out.height - Math.round(out.height * 0.05));
+      }
+
+      return out;
+    }
+
+    function snapPhoto() {
+      return new Promise((resolve) => {
+        const rawCanvas = captureVideoFrameCanvas();
+        const finalCanvas = drawFrameOntoCanvas(rawCanvas, cameraActiveFrame, cameraActiveFilterName === 'Disposable 📷');
+        finalCanvas.toBlob(
+          (blob) => {
+            const file = new File([blob], `snap-${Date.now()}.jpg`, { type: 'image/jpeg' });
+            capturedFile = file;
+
+            previewImg.src = URL.createObjectURL(blob);
+            previewImg.hidden = false;
+            previewContainer.hidden = false;
+            video.hidden = true;
+            if (effectsBar) effectsBar.classList.add('hidden');
+
+            captureBtn.hidden = true;
+            retryBtn.hidden = false;
+            useBtn.hidden = false;
+            flipBtn.hidden = true;
+            if (timerBtn) timerBtn.hidden = true;
+            resolve();
+          },
+          'image/jpeg',
+          0.92
+        );
+      });
+    }
+
+    async function runPhotoBoothStrip() {
+      const shots = [];
+      if (effectsBar) effectsBar.classList.add('hidden');
+      captureBtn.hidden = true;
+      flipBtn.hidden = true;
+      if (timerBtn) timerBtn.hidden = true;
+
+      for (let i = 1; i <= 3; i++) {
+        if (!cameraStream) return;
+        boothStatusEl.textContent = `📸 Pose! Shot ${i} of 3`;
+        boothStatusEl.classList.remove('hidden');
+        await runCountdown(i === 1 ? (cameraTimerSeconds || 3) : 2);
+        if (!cameraStream) return;
+        triggerFlash();
+        shots.push(captureVideoFrameCanvas());
+      }
+
+      boothStatusEl.classList.add('hidden');
+
+      // Composite 3-shot vertical Wedding Photo Booth Strip
+      const slotW = 640;
+      const slotH = 480;
+      const pad = 32;
+      const gap = 22;
+      const footerH = 140;
+
+      const strip = document.createElement('canvas');
+      strip.width = slotW + pad * 2;
+      strip.height = pad + slotH * 3 + gap * 2 + footerH;
+      const ctx = strip.getContext('2d');
+
+      // Ivory strip card + champagne border
+      ctx.fillStyle = '#fdf9f4';
+      ctx.fillRect(0, 0, strip.width, strip.height);
+      ctx.strokeStyle = '#d6b25e';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(12, 12, strip.width - 24, strip.height - 24);
+
+      shots.forEach((shot, idx) => {
+        const y = pad + idx * (slotH + gap);
+        // Center-crop cover into 4:3 slot
+        const sRatio = shot.width / shot.height;
+        const dRatio = slotW / slotH;
+        let sx = 0, sy = 0, sw = shot.width, sh = shot.height;
+        if (sRatio > dRatio) {
+          sw = shot.height * dRatio;
+          sx = (shot.width - sw) / 2;
+        } else {
+          sh = shot.width / dRatio;
+          sy = (shot.height - sh) / 2;
+        }
+        ctx.drawImage(shot, sx, sy, sw, sh, pad, y, slotW, slotH);
+        ctx.strokeStyle = 'rgba(201,123,144,0.35)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pad, y, slotW, slotH);
+      });
+
+      const textY = pad + slotH * 3 + gap * 2 + 56;
+      ctx.fillStyle = '#7c2d44';
+      ctx.font = 'italic 44px "Cormorant Garamond", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Yana & Daniel', strip.width / 2, textY);
+      ctx.fillStyle = '#8b6f7c';
+      ctx.font = '500 18px Inter, sans-serif';
+      ctx.fillText('JUNE 03, 2029  ·  JOHOR BAHRU', strip.width / 2, textY + 38);
+
+      await new Promise((resolve) => {
+        strip.toBlob(
+          (blob) => {
+            capturedFile = new File([blob], `photobooth-${Date.now()}.jpg`, { type: 'image/jpeg' });
+            previewImg.src = URL.createObjectURL(blob);
+            previewImg.hidden = false;
+            previewContainer.hidden = false;
+            video.hidden = true;
+            retryBtn.hidden = false;
+            useBtn.hidden = false;
+            resolve();
+          },
+          'image/jpeg',
+          0.92
+        );
+      });
     }
 
     function startVideoRecording() {
@@ -2441,10 +3302,37 @@
 
     const activeFilter = item.filter && item.filter !== 'none' ? item.filter : '';
 
+    // Render saved Story Stickers in exact dragged positions
+    const stickersOverlay = document.getElementById('story-viewer-stickers');
+    if (stickersOverlay) {
+      stickersOverlay.innerHTML = '';
+      if (Array.isArray(item.stickers) && item.stickers.length) {
+        item.stickers.forEach((st) => {
+          const pill = document.createElement('div');
+          pill.className = `story-rendered-sticker ${st.style === 'text' ? 'style-text' : ''}`;
+          pill.textContent = st.text;
+          pill.style.left = `${st.x}%`;
+          pill.style.top = `${st.y}%`;
+          stickersOverlay.appendChild(pill);
+        });
+      }
+    }
+
     // Start background music + render music sticker if attached
     if (item.songUrl) {
+      pauseAmbientForForegroundAudio();
       storyAudio = new Audio(item.songUrl);
       storyAudio.loop = true;
+      const startOffset = Number(item.songStart) || 0;
+      if (startOffset > 0) {
+        storyAudio.addEventListener('loadedmetadata', () => {
+          try {
+            if (storyAudio && startOffset < storyAudio.duration) {
+              storyAudio.currentTime = startOffset;
+            }
+          } catch { /* ignore */ }
+        }, { once: true });
+      }
 
       const sticker = document.createElement('button');
       sticker.type = 'button';
@@ -2594,6 +3482,10 @@
 
   const STYLED_FILTERS = [
     { name: 'Normal', css: 'none' },
+    { name: 'Soft Film 🎞️', css: 'contrast(0.95) brightness(1.06) saturate(1.12) sepia(0.14)' },
+    { name: 'Champagne ✨', css: 'sepia(0.22) brightness(1.09) contrast(1.04) saturate(1.18)' },
+    { name: 'Rose Mist 🌸', css: 'sepia(0.18) hue-rotate(-14deg) saturate(1.22) brightness(1.05)' },
+    { name: 'Disposable 📷', css: 'contrast(1.14) saturate(1.15) sepia(0.26) hue-rotate(-6deg) brightness(0.98)' },
     { name: 'Clarendon', css: 'contrast(1.2) saturate(1.3)' },
     { name: 'Juno', css: 'sepia(0.2) saturate(1.4) contrast(1.15)' },
     { name: 'Valencia', css: 'sepia(0.15) contrast(1.05) saturate(1.3)' },
@@ -2608,7 +3500,79 @@
     { name: 'Vintage 🎞️', css: 'sepia(0.4) contrast(0.9) brightness(0.95)' },
   ];
 
+  function renderStoryStickerStage() {
+    const stage = document.getElementById('story-sticker-stage');
+    const clearBtn = document.getElementById('clear-stickers-btn');
+    if (!stage) return;
+
+    stage.querySelectorAll('.draggable-sticker').forEach((el) => el.remove());
+
+    if (!storyStickers.length) {
+      stage.classList.add('hidden');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      return;
+    }
+
+    stage.classList.remove('hidden');
+    if (clearBtn) clearBtn.classList.remove('hidden');
+
+    storyStickers.forEach((st) => {
+      const el = document.createElement('div');
+      el.className = `draggable-sticker ${st.style === 'text' ? 'style-text' : ''}`;
+      el.style.left = `${st.x}%`;
+      el.style.top = `${st.y}%`;
+      el.innerHTML = `<span>${escHtml(st.text)}</span><button type="button" class="sticker-rm-x" title="Remove">×</button>`;
+
+      el.querySelector('.sticker-rm-x').addEventListener('click', (e) => {
+        e.stopPropagation();
+        storyStickers = storyStickers.filter((item) => item.id !== st.id);
+        renderStoryStickerStage();
+      });
+
+      // Pointer drag (works smoothly on both desktop mouse & mobile touch!)
+      let dragging = false;
+      el.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.sticker-rm-x')) return;
+        dragging = true;
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const rect = stage.getBoundingClientRect();
+        const pctX = Math.min(90, Math.max(10, ((e.clientX - rect.left) / rect.width) * 100));
+        const pctY = Math.min(86, Math.max(14, ((e.clientY - rect.top) / rect.height) * 100));
+        st.x = Math.round(pctX);
+        st.y = Math.round(pctY);
+        el.style.left = `${st.x}%`;
+        el.style.top = `${st.y}%`;
+      });
+      el.addEventListener('pointerup', () => { dragging = false; });
+      el.addEventListener('pointercancel', () => { dragging = false; });
+
+      stage.appendChild(el);
+    });
+  }
+
+  function addStorySticker(text, style = 'pill') {
+    const clean = (text || '').trim().slice(0, 50);
+    if (!clean) return;
+    if (storyStickers.length >= 6) {
+      showToast('✨ Maximum 6 stickers per story');
+      return;
+    }
+    const yPositions = [25, 45, 65, 32, 55, 75];
+    storyStickers.push({
+      id: uid(),
+      text: clean,
+      x: 50,
+      y: yPositions[storyStickers.length % yPositions.length],
+      style,
+    });
+    renderStoryStickerStage();
+  }
+
   function initStoryCustomizer() {
+    // 1. Curated Wedding Filters
     const filtersScroll = document.getElementById('filters-scroll');
     if (filtersScroll) {
       filtersScroll.innerHTML = '';
@@ -2618,19 +3582,53 @@
         btn.className = `filter-option-btn ${idx === 0 ? 'active' : ''}`;
         btn.textContent = f.name;
         btn.addEventListener('click', () => {
-          document.querySelectorAll('.filter-option-btn').forEach((b) => b.classList.remove('active'));
+          filtersScroll.querySelectorAll('.filter-option-btn').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
           selectedFilter = f.css;
-
-          const thumbs = document.querySelectorAll('.preview-strip img, .preview-strip video');
-          thumbs.forEach((el) => { el.style.filter = f.css; });
+          selectedFilterName = f.name;
+          if (window.refreshUploadPreviewStyles) window.refreshUploadPreviewStyles();
         });
         filtersScroll.appendChild(btn);
       });
     }
 
+    // 2. Wedding Photo Frames
+    const framesScroll = document.getElementById('frames-scroll');
+    if (framesScroll) {
+      framesScroll.innerHTML = '';
+      WEDDING_FRAMES.forEach((fr, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `filter-option-btn ${idx === 0 ? 'active' : ''}`;
+        btn.textContent = fr.name;
+        btn.addEventListener('click', () => {
+          framesScroll.querySelectorAll('.filter-option-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          selectedFrame = fr.id;
+          if (window.refreshUploadPreviewStyles) window.refreshUploadPreviewStyles();
+        });
+        framesScroll.appendChild(btn);
+      });
+    }
+
+    // 3. Music Selector + Chorus Start Time Trim
+    renderMusicSelectOptions();
     const musicSelect = document.getElementById('music-select');
     const playPreviewBtn = document.getElementById('btn-play-preview');
+    const trimRow = document.getElementById('music-trim-row');
+    const trimRange = document.getElementById('music-start-range');
+    const trimLabel = document.getElementById('music-start-label');
+
+    if (trimRange && trimLabel) {
+      trimRange.addEventListener('input', () => {
+        selectedSongStart = Number(trimRange.value) || 0;
+        trimLabel.textContent = fmtSeconds(selectedSongStart);
+        if (previewAudio && !previewAudio.paused) {
+          try { previewAudio.currentTime = selectedSongStart; } catch { /* ignore */ }
+        }
+      });
+    }
+
     if (musicSelect && playPreviewBtn) {
       playPreviewBtn.addEventListener('click', () => {
         const url = musicSelect.value;
@@ -2643,7 +3641,17 @@
           stopPreviewAudio();
         } else {
           stopPreviewAudio();
+          pauseAmbientForForegroundAudio();
           previewAudio = new Audio(url);
+          previewAudio.addEventListener('loadedmetadata', () => {
+            if (trimRange && previewAudio && isFinite(previewAudio.duration)) {
+              trimRange.max = String(Math.max(15, Math.floor(previewAudio.duration - 10)));
+            }
+            if (selectedSongStart > 0 && previewAudio) {
+              try { previewAudio.currentTime = selectedSongStart; } catch { /* ignore */ }
+            }
+          }, { once: true });
+
           previewAudio.play().then(() => {
             playPreviewBtn.textContent = '⏸ Pause';
           }).catch((err) => {
@@ -2657,7 +3665,44 @@
         }
       });
 
-      musicSelect.addEventListener('change', stopPreviewAudio);
+      musicSelect.addEventListener('change', () => {
+        stopPreviewAudio();
+        selectedSongStart = 0;
+        if (trimRange) trimRange.value = '0';
+        if (trimLabel) trimLabel.textContent = '0:00';
+        if (trimRow) trimRow.classList.toggle('hidden', !musicSelect.value);
+      });
+    }
+
+    // 4. Story Stickers & Custom Text
+    document.querySelectorAll('#sticker-palette .sticker-pick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        addStorySticker(btn.dataset.sticker, 'pill');
+      });
+    });
+
+    const customTxtIn = document.getElementById('story-custom-text-input');
+    const customTxtBtn = document.getElementById('add-custom-sticker-btn');
+    if (customTxtBtn && customTxtIn) {
+      customTxtBtn.addEventListener('click', () => {
+        if (!customTxtIn.value.trim()) return;
+        addStorySticker(customTxtIn.value.trim(), 'text');
+        customTxtIn.value = '';
+      });
+      customTxtIn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          customTxtBtn.click();
+        }
+      });
+    }
+
+    const clearStickersBtn = document.getElementById('clear-stickers-btn');
+    if (clearStickersBtn) {
+      clearStickersBtn.addEventListener('click', () => {
+        storyStickers = [];
+        renderStoryStickerStage();
+      });
     }
   }
 
@@ -2693,6 +3738,7 @@
     initRsvpModal();
     initQr();
     initCoupleDashboard();
+    initAmbientMusic();
     startDataSync();
   });
 })();

@@ -20,6 +20,9 @@
   let slideTimer = null;
   let wishTimer = null;
   let controlsHideTimer = null;
+  let tvAmbientAudio = null;
+  let tvAmbientUrl = 'https://archive.org/download/JhePlalist/A%20Thousand%20Years%20-%20Christina%20Perri.mp3';
+  let tvMusicPlaying = false;
 
   function escHtml(str) {
     if (!str) return '';
@@ -42,12 +45,17 @@
 
   async function fetchData() {
     try {
-      const [mediaRes, msgRes] = await Promise.all([
+      const [mediaRes, msgRes, settingsRes] = await Promise.all([
         fetch('/api/media'),
         fetch('/api/messages'),
+        fetch('/api/admin'),
       ]);
       const mediaJson = await mediaRes.json();
       const msgJson = await msgRes.json();
+      const settingsJson = await settingsRes.json().catch(() => ({}));
+      if (settingsJson && settingsJson.success && settingsJson.settings && settingsJson.settings.ambientMusicUrl) {
+        tvAmbientUrl = settingsJson.settings.ambientMusicUrl;
+      }
 
       if (mediaJson.success) {
         const incoming = mediaJson.items || [];
@@ -175,6 +183,22 @@
 
     const pinBadge = document.getElementById('tv-pin-badge');
     pinBadge.classList.toggle('hidden', !item.pinned);
+
+    // Render Story stickers if present
+    const stickersLayer = document.getElementById('tv-stickers-layer');
+    if (stickersLayer) {
+      stickersLayer.innerHTML = '';
+      if (Array.isArray(item.stickers) && item.stickers.length) {
+        item.stickers.forEach((st) => {
+          const pill = document.createElement('div');
+          pill.className = `tv-sticker-pill ${st.style === 'text' ? 'style-text' : ''}`;
+          pill.textContent = st.text;
+          pill.style.left = `${st.x}%`;
+          pill.style.top = `${st.y}%`;
+          stickersLayer.appendChild(pill);
+        });
+      }
+    }
 
     if (item.type !== 'video') {
       if (!isPaused) {
@@ -312,6 +336,31 @@
       showCurrentSlide(false);
     });
 
+    function toggleTvMusic() {
+      const btn = document.getElementById('tv-music-btn');
+      if (tvMusicPlaying && tvAmbientAudio) {
+        tvAmbientAudio.pause();
+        tvMusicPlaying = false;
+        if (btn) btn.textContent = '🎵 Music: Off';
+        return;
+      }
+      if (!tvAmbientAudio || tvAmbientAudio.src !== tvAmbientUrl) {
+        if (tvAmbientAudio) tvAmbientAudio.pause();
+        tvAmbientAudio = new Audio(tvAmbientUrl);
+        tvAmbientAudio.loop = true;
+        tvAmbientAudio.volume = 0.45;
+      }
+      tvAmbientAudio.play().then(() => {
+        tvMusicPlaying = true;
+        if (btn) btn.textContent = '🔊 Music: On';
+      }).catch(() => {
+        if (btn) btn.textContent = '🎵 Tap Again';
+      });
+    }
+
+    const musicBtn = document.getElementById('tv-music-btn');
+    if (musicBtn) musicBtn.addEventListener('click', toggleTvMusic);
+
     document.getElementById('tv-fullscreen-btn').addEventListener('click', () => {
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(() => {});
@@ -325,6 +374,7 @@
       if (e.key === 'ArrowRight') nextSlide();
       if (e.key === 'ArrowLeft') prevSlide();
       if (e.key === ' ') { e.preventDefault(); togglePause(); }
+      if (e.key === 'm' || e.key === 'M') toggleTvMusic();
       if (e.key === 'f' || e.key === 'F') {
         document.getElementById('tv-fullscreen-btn').click();
       }

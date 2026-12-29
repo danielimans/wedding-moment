@@ -84,9 +84,22 @@
         </div>
 
         <div class="upload-meta" id="upload-meta">
-          <div class="meta-row">
-            <label for="guest-name">Your Name</label>
-            <input type="text" id="guest-name" placeholder="e.g. Aunt Maria" maxlength="40" autocomplete="name" />
+          <div class="rsvp-two-col">
+            <div class="meta-row">
+              <label for="guest-name">Your Name</label>
+              <input type="text" id="guest-name" placeholder="e.g. Aunt Maria" maxlength="40" autocomplete="name" />
+            </div>
+            <div class="meta-row">
+              <label for="upload-relation">Relation to Couple</label>
+              <select id="upload-relation">
+                <option value="Guest">— Guest —</option>
+                <option value="Family of Bride">👰 Family of Bride</option>
+                <option value="Family of Groom">🤵 Family of Groom</option>
+                <option value="Friend of Bride">💐 Friend of Bride</option>
+                <option value="Friend of Groom">🥂 Friend of Groom</option>
+                <option value="Colleague">💼 Colleague</option>
+              </select>
+            </div>
           </div>
           <div class="meta-row">
             <label for="upload-caption">Caption (optional)</label>
@@ -117,8 +130,8 @@
             </div>
           </div>
 
-          <!-- Story Customizer (Filter & Music) -->
-          <div id="story-customizer" style="display: none;" class="story-customizer-wrap">
+          <!-- Creative Studio: Filters & Wedding Frames (Gallery & Stories) -->
+          <div class="creative-studio-wrap" id="creative-studio">
             <div class="meta-row">
               <label>Choose Filter ✨</label>
               <div class="filters-scroll" id="filters-scroll">
@@ -126,20 +139,52 @@
               </div>
             </div>
             <div class="meta-row">
+              <label>Wedding Photo Frame 🖼️</label>
+              <div class="frames-scroll" id="frames-scroll">
+                <!-- Frames injected via JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Story Customizer (Music, Chorus Trim & Draggable Stickers) -->
+          <div id="story-customizer" style="display: none;" class="story-customizer-wrap">
+            <div class="meta-row">
               <label>Add Background Music 🎵</label>
               <div class="music-selector-container">
                 <select id="music-select">
                   <option value="" data-title="">— No Music —</option>
-                  <option
-                    value="https://archive.org/download/JhePlalist/A%20Thousand%20Years%20-%20Christina%20Perri.mp3"
-                    data-title="A Thousand Years - Christina Perri 🎤">A Thousand Years (Christina Perri) 🎤</option>
-                  <option value="https://archive.org/download/fave2/Ed%20Sheeran%20-%20Perfect.mp3"
-                    data-title="Perfect - Ed Sheeran 🎤">Perfect (Ed Sheeran) 🎤</option>
-                  <option value="https://archive.org/download/JhePlalist/All%20of%20Me%20-%20John%20Legend.mp3"
-                    data-title="All of Me - John Legend 🎤">All of Me (John Legend) 🎤</option>
                 </select>
                 <button type="button" class="btn-play-preview" id="btn-play-preview" title="Preview Song">▶
                   Preview</button>
+              </div>
+              <div class="music-trim-row hidden" id="music-trim-row">
+                <span class="music-trim-label">✂️ Start at <strong id="music-start-label">0:00</strong></span>
+                <input type="range" id="music-start-range" min="0" max="180" value="0" step="1" />
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <div class="tag-label-row">
+                <label>Story Stickers &amp; Text (Drag to Position) 💫</label>
+                <button type="button" class="btn-mini-copy hidden" id="clear-stickers-btn">Clear All</button>
+              </div>
+              <div class="sticker-palette" id="sticker-palette">
+                <button type="button" class="sticker-pick-btn" data-sticker="💍 Just Married">💍 Just Married</button>
+                <button type="button" class="sticker-pick-btn" data-sticker="🥂 Selamat Pengantin Baru">🥂 Selamat Pengantin Baru</button>
+                <button type="button" class="sticker-pick-btn" data-sticker="📍 Johor Bahru">📍 Johor Bahru</button>
+                <button type="button" class="sticker-pick-btn" data-sticker="❤️ Y &amp; D">❤️ Y &amp; D</button>
+                <button type="button" class="sticker-pick-btn" data-sticker="✨ Best Day Ever">✨ Best Day Ever</button>
+                <button type="button" class="sticker-pick-btn" data-sticker="💐 Team Bride">💐 Team Bride</button>
+                <button type="button" class="sticker-pick-btn" data-sticker="🤵 Team Groom">🤵 Team Groom</button>
+                <button type="button" class="sticker-pick-btn" data-sticker="🎉 Tahniah!">🎉 Tahniah!</button>
+              </div>
+              <div class="sticker-custom-text-row">
+                <input type="text" id="story-custom-text-input" placeholder="Add custom floating text..." maxlength="45" />
+                <button type="button" class="btn-secondary-dark btn-sm-pill" id="add-custom-sticker-btn">+ Add Text</button>
+              </div>
+              <div class="story-sticker-stage hidden" id="story-sticker-stage">
+                <div class="story-stage-bg" id="story-stage-bg"></div>
+                <div class="story-stage-hint">Drag stickers to position · Tap × to remove</div>
               </div>
             </div>
           </div>
@@ -183,6 +228,7 @@
           </div>
           <select id="gallery-sort" class="gallery-sort-select" aria-label="Sort gallery">
             <option value="newest">Newest First</option>
+            <option value="relation">Group by Relation 👨‍👩‍👧‍👦</option>
             <option value="likes">Most Liked ❤️</option>
             <option value="oldest">Oldest First</option>
           </select>
@@ -340,6 +386,10 @@
       <button class="camera-close" id="camera-close">&#10005;</button>
       <div class="camera-viewfinder">
         <video id="camera-video" autoplay playsinline muted></video>
+        <div class="camera-frame-overlay" id="camera-frame-overlay"></div>
+        <div class="camera-countdown hidden" id="camera-countdown">3</div>
+        <div class="camera-flash" id="camera-flash"></div>
+        <div class="camera-booth-status hidden" id="camera-booth-status">Shot 1 of 3</div>
         <div class="camera-recording-indicator" id="camera-recording-indicator" hidden>
           <span class="recording-dot"></span>
           <span class="recording-timer" id="recording-timer">00:00</span>
@@ -350,12 +400,18 @@
         </div>
       </div>
       <div class="camera-controls">
+        <div class="camera-effects-bar" id="camera-effects-bar">
+          <div class="camera-filters-scroll" id="camera-filters-scroll"></div>
+          <div class="camera-frames-scroll" id="camera-frames-scroll"></div>
+        </div>
         <div class="camera-mode-toggle" id="camera-mode-toggle">
           <button class="mode-btn active" id="mode-btn-photo">PHOTO</button>
+          <button class="mode-btn" id="mode-btn-booth">BOOTH 3×</button>
           <button class="mode-btn" id="mode-btn-video">VIDEO</button>
         </div>
         <div class="camera-action-row">
           <button class="camera-btn secondary-btn" id="camera-flip-btn" title="Flip Camera">🔄</button>
+          <button class="camera-btn timer-btn" id="camera-timer-btn" title="Self-Timer (Off / 3s)">⏱️ Off</button>
           <button class="camera-capture-btn" id="camera-capture-btn" title="Capture"></button>
           <button class="camera-btn secondary-btn" id="camera-retry-btn" title="Retake" hidden>✕</button>
           <button class="camera-btn primary-btn" id="camera-use-btn" title="Use media" hidden>✓ Use</button>
@@ -387,6 +443,7 @@
       <div class="story-viewer-media" id="story-viewer-media">
         <!-- Active story media (img or video) will be dynamically loaded here -->
       </div>
+      <div class="story-viewer-stickers" id="story-viewer-stickers"></div>
 
       <div class="story-viewer-footer">
         <div class="story-viewer-caption" id="story-viewer-caption"></div>
@@ -581,12 +638,28 @@
           <button type="button" class="admin-tab active" data-admin-tab="media">🖼️ Media</button>
           <button type="button" class="admin-tab" data-admin-tab="wishes">💌 Wishes</button>
           <button type="button" class="admin-tab" data-admin-tab="rsvps">📋 RSVPs</button>
+          <button type="button" class="admin-tab" data-admin-tab="songs">🎵 Songs</button>
           <button type="button" class="admin-tab" data-admin-tab="gift">🎁 Salam Kaut</button>
           <button type="button" class="admin-tab" data-admin-tab="export">📦 Download All</button>
         </div>
 
         <!-- Tab: Media Moderation -->
         <div class="admin-tab-pane" id="admin-pane-media">
+          <div class="admin-media-toolbar">
+            <div class="admin-view-toggle">
+              <button type="button" class="admin-mode-btn active" id="admin-media-by-relation">👨‍👩‍👧‍👦 Auto-Sorted by Relation</button>
+              <button type="button" class="admin-mode-btn" id="admin-media-chronological">🕒 Chronological</button>
+            </div>
+            <select id="admin-relation-filter" class="admin-relation-select" aria-label="Filter media by relation">
+              <option value="all">All Relations</option>
+              <option value="Family of Bride">👰 Family of Bride</option>
+              <option value="Family of Groom">🤵 Family of Groom</option>
+              <option value="Friend of Bride">💐 Friend of Bride</option>
+              <option value="Friend of Groom">🥂 Friend of Groom</option>
+              <option value="Colleague">💼 Colleague</option>
+              <option value="Guest">🌸 Guest</option>
+            </select>
+          </div>
           <div class="admin-list" id="admin-media-list"></div>
         </div>
 
@@ -599,6 +672,50 @@
         <div class="admin-tab-pane hidden" id="admin-pane-rsvps">
           <div class="admin-rsvp-summary" id="admin-rsvp-summary"></div>
           <div class="admin-list" id="admin-rsvp-list"></div>
+        </div>
+
+        <!-- Tab: Custom Wedding Songs & Ambient Music -->
+        <div class="admin-tab-pane hidden" id="admin-pane-songs">
+          <div class="admin-settings-form">
+            <div class="export-card">
+              <h4>🎵 Upload Custom Wedding MP3 / Audio Track</h4>
+              <p>Upload Malay classics, Akad Nikah instrumentals, or your favorite songs directly to Vercel Blob so guests can add them to Stories with zero broken links.</p>
+              <div class="rsvp-two-col">
+                <div class="meta-row">
+                  <label for="admin-song-title">Song Title &amp; Artist</label>
+                  <input type="text" id="admin-song-title" placeholder="e.g. Selamat Pengantin Baru - Anita Sarawak" maxlength="80" />
+                </div>
+                <div class="meta-row">
+                  <label for="admin-song-category">Category</label>
+                  <select id="admin-song-category">
+                    <option value="Malay & Akad">Malay &amp; Akad</option>
+                    <option value="Romantic Pop">Romantic Pop</option>
+                    <option value="Instrumental Piano">Instrumental Piano</option>
+                    <option value="Upbeat Reception">Upbeat Reception</option>
+                    <option value="Couple Picks">Couple Picks</option>
+                  </select>
+                </div>
+              </div>
+              <div class="admin-qr-upload-row">
+                <input type="file" id="admin-song-file" accept="audio/*" />
+                <button type="button" class="btn-primary" id="admin-upload-song-btn">⬆️ Upload Track</button>
+              </div>
+            </div>
+
+            <div class="export-card" style="margin-top: 12px;">
+              <h4>✨ Ambient Site &amp; TV Wall Soundtrack</h4>
+              <p>Choose the song that plays when guests tap the floating 🎵 button or enable audio on TV Wall Mode.</p>
+              <div class="music-selector-container">
+                <select id="admin-ambient-select"></select>
+                <button type="button" class="btn-secondary-dark" id="admin-save-ambient-btn">💾 Save</button>
+              </div>
+            </div>
+
+            <div class="meta-row" style="margin-top: 14px;">
+              <label>Uploaded Couple Tracks</label>
+              <div class="admin-list" id="admin-songs-list"></div>
+            </div>
+          </div>
         </div>
 
         <!-- Tab: Salam Kaut / DuitNow Settings -->
@@ -665,6 +782,12 @@
       </div>
     </div>
   </div>
+
+  <!-- ── FLOATING AMBIENT MUSIC TOGGLE ── -->
+  <button type="button" class="ambient-music-fab" id="ambient-music-fab" title="Play Ambient Wedding Music" aria-label="Toggle ambient wedding music">
+    <span class="ambient-fab-icon" id="ambient-fab-icon">🎵</span>
+    <span class="ambient-fab-label" id="ambient-fab-label">Music</span>
+  </button>
 
   <!-- ── TOAST ── -->
   <div class="toast" id="toast"></div>

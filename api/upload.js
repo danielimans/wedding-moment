@@ -49,8 +49,8 @@ export default async function handler(req, res) {
             try { meta = JSON.parse(clientPayload); } catch { meta = {}; }
           }
 
-          // Restrict admin uploads (e.g. DuitNow QR image) with PIN
-          if (meta.kind === 'duitnow-qr') {
+          // Restrict admin uploads (DuitNow QR & custom MP3 tracks) with PIN
+          if (meta.kind === 'duitnow-qr' || meta.kind === 'song') {
             if (!verifyPin({ headers: req.headers, body: { pin: meta.pin } })) {
               throw new Error('Unauthorized: invalid couple PIN');
             }
@@ -83,14 +83,15 @@ export default async function handler(req, res) {
     const filename = decodeURIComponent(req.headers['x-filename'] || `file-${Date.now()}`);
     const kind = req.headers['x-upload-kind'] || 'media';
 
-    if (kind === 'duitnow-qr' && !verifyPin(req)) {
+    if ((kind === 'duitnow-qr' || kind === 'song') && !verifyPin(req)) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
     const folder =
       kind === 'voice' ? 'wedding-voices'
         : kind === 'duitnow-qr' ? 'wedding-settings'
-          : 'wedding-media';
+          : kind === 'song' ? 'wedding-songs'
+            : 'wedding-media';
 
     const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
     const blob = await put(`${folder}/${Date.now()}-${safeName}`, req, {
@@ -98,12 +99,13 @@ export default async function handler(req, res) {
       addRandomSuffix: true,
     });
 
-    // If voice note, QR upload, or client-managed metadata, just return the blob URL
-    if (kind === 'voice' || kind === 'duitnow-qr' || req.headers['x-skip-db'] === 'true') {
+    // If voice note, QR upload, song upload, or client-managed metadata, just return the blob URL
+    if (kind === 'voice' || kind === 'duitnow-qr' || kind === 'song' || req.headers['x-skip-db'] === 'true') {
       return res.status(200).json({ success: true, url: blob.url });
     }
 
     const name = decodeURIComponent(req.headers['x-guest-name'] || 'Anonymous Guest');
+    const relation = decodeURIComponent(req.headers['x-relation'] || 'Guest');
     const caption = decodeURIComponent(req.headers['x-caption'] || '');
     const isVideo = req.headers['x-is-video'] === 'true';
     const isStory = req.headers['x-is-story'] === 'true';
@@ -115,6 +117,7 @@ export default async function handler(req, res) {
     const newItem = {
       id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
       name,
+      relation: relation || 'Guest',
       caption,
       type: isVideo ? 'video' : 'image',
       storageUrl: blob.url,
