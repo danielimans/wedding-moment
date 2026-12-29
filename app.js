@@ -239,18 +239,26 @@
 
     // Primary path: direct-to-Blob client upload (handles large videos up to 100 MB+)
     if (blobClient && typeof blobClient.upload === 'function') {
-      const result = await blobClient.upload(pathname, file, {
-        access: 'public',
-        handleUploadUrl: '/api/upload',
-        multipart: file.size > 5 * 1024 * 1024,
-        clientPayload: JSON.stringify(clientPayload),
-        onUploadProgress: (evt) => {
-          if (onProgress && evt && typeof evt.percentage === 'number') {
-            onProgress(evt.percentage);
-          }
-        },
-      });
-      return result.url;
+      try {
+        const result = await blobClient.upload(pathname, file, {
+          access: 'public',
+          handleUploadUrl: '/api/upload',
+          multipart: file.size > 5 * 1024 * 1024,
+          clientPayload: JSON.stringify(clientPayload),
+          onUploadProgress: (evt) => {
+            if (onProgress && evt && typeof evt.percentage === 'number') {
+              onProgress(evt.percentage);
+            }
+          },
+        });
+        return result.url;
+      } catch (clientErr) {
+        // For files > 4.2 MB, surface the real client upload error; for small files, fall back to direct stream
+        if (file.size > 4.2 * 1024 * 1024) {
+          throw clientErr;
+        }
+        console.warn('Client upload failed for small file, falling back to direct stream:', clientErr);
+      }
     }
 
     // Fallback path: direct serverless stream (only for files < 4.2 MB)
